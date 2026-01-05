@@ -1,0 +1,22 @@
+[tool.poetry]
+name = "dumpster-tracker"
+version = "0.1.0"
+description = "Municipal spatial analysis tool for tracking dumpster deployments"
+authors = ["Municipal Data Team"]
+
+[tool.poetry.dependencies]
+python = "^3.10"
+pandas = "^2.1.0"
+sodapy = "^2.2.0"
+folium = "^0.15.0"
+geopandas = "^0.14.0"
+shapely = "^2.0.0"
+pyproj = "^3.6.0"
+rtree = "^1.1.0"
+geopy = "^2.4.0"
+requests = "^2.31.0"
+
+
+[build-system]
+requires = ["poetry-core>=1.0.0"]
+build-backend = "poetry.core.masonry.api"
