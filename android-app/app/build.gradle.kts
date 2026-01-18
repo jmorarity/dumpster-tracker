@@ -48,7 +48,7 @@ dependencies {
     implementation("androidx.fragment:fragment-ktx:1.6.2")
 
     // MapLibre (open-source, no API key required)
-    implementation("org.maplibre.gl:android-sdk:11.0.0")
+    implementation("org.maplibre.gl:android-sdk:11.5.1")
     
     // Location services (still free, no API key needed)
     implementation("com.google.android.gms:play-services-location:21.1.0")

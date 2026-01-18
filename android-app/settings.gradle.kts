@@ -10,6 +10,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven { url = uri("https://maplibre.org/maplibre-gl-native/android/api/") }
     }
 }
 
