@@ -175,10 +175,10 @@ class MainActivity : AppCompatActivity() {
         )
         style.addSource(geoJsonSource)
 
-        // LAYER 1: Cluster circles - SIMPLIFED (No Steps, just blue)
+        // LAYER 1: Cluster circles (Purple to distinguish from blue residential pins)
         val clusterLayer = CircleLayer(CLUSTER_LAYER_ID, SOURCE_ID)
         clusterLayer.setProperties(
-            circleColor(Color.parseColor("#51bbd6")),
+            circleColor(Color.parseColor("#9C27B0")),
             circleRadius(20f),
             circleStrokeColor(Color.WHITE),
             circleStrokeWidth(2f)
@@ -205,7 +205,16 @@ class MainActivity : AppCompatActivity() {
         // Restore standard behavior: Only show points that are NOT clusters
         val pointLayer = CircleLayer(UNCLUSTERED_LAYER_ID, SOURCE_ID)
         pointLayer.setProperties(
-            circleColor(Color.parseColor("#FF6D00")),
+            // Dynamic color based on 'type' property
+            circleColor(
+                match(
+                    get("type"),
+                    literal("building_permit"), color(Color.parseColor("#FF6D00")),       // Orange
+                    literal("street_use_residential"), color(Color.parseColor("#51bbd6")), // Blue
+                    literal("street_use_commercial"), color(Color.parseColor("#4CAF50")),  // Green
+                    color(Color.GRAY) // Fallback
+                )
+            ),
             circleRadius(10f),
             circleStrokeWidth(2f),
             circleStrokeColor(Color.WHITE)
@@ -239,7 +248,12 @@ class MainActivity : AppCompatActivity() {
         val endDate = feature.getStringProperty("endDate") ?: ""
         val detailUrl = feature.getStringProperty("detailUrl")
         
-        val typeLabel = if (type == "building_permit") "Building/Demolition Permit" else "Street Use Permit"
+        val typeLabel = when(type) {
+            "building_permit" -> "Building/Demolition Permit"
+            "street_use_residential" -> "Residential Dumpster (Storage)"
+            "street_use_commercial" -> "Commercial Dumpster"
+            else -> "Street Use Permit"
+        }
         
         val message = StringBuilder()
         message.append("Type: $typeLabel")
@@ -298,7 +312,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         viewModel.dumpsterLocations.observe(this) { locations ->
-            updateMapMarkers(locations)
+            applyFilters()
         }
 
         viewModel.currentLocation.observe(this) { location ->
@@ -313,8 +327,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         viewModel.errorMessage.observe(this) { message ->
-            message?.let {
-                Toast.makeText(this, it, Toast.LENGTH_LONG).show()
+            // Suppress 404/403 errors in UI if partial data is shown
+            // But still show generic errors.
+            if (message != null) {
+                if (message.contains("404") || message.contains("403")) {
+                     android.util.Log.e("DumpsterTracker", "API Error suppressed: $message")
+                } else {
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                }
                 viewModel.clearError()
             }
         }
@@ -328,6 +348,68 @@ class MainActivity : AppCompatActivity() {
                 requestLocationPermission()
             }
         }
+        
+        // Radius selection listener
+        binding.radioRadius.setOnCheckedChangeListener { _, checkedId ->
+            val radius = when (checkedId) {
+                R.id.radio_2mi -> 2.0
+                R.id.radio_5mi -> 5.0
+                R.id.radio_15mi -> 15.0
+                else -> 10.0
+            }
+            viewModel.loadDumpsterLocations(radius)
+        }
+        
+        // Checkbox filtering logic
+        val filterListener = View.OnClickListener {
+            applyFilters()
+        }
+        
+        binding.checkBuilding.setOnClickListener(filterListener)
+        binding.checkResidential.setOnClickListener(filterListener)
+        binding.checkCommercial.setOnClickListener(filterListener)
+        binding.checkHideExpired.setOnClickListener(filterListener)
+    }
+
+    private fun applyFilters() {
+        viewModel.dumpsterLocations.value?.let { locations ->
+            val showBuilding = binding.checkBuilding.isChecked
+            val showResidential = binding.checkResidential.isChecked
+            val showCommercial = binding.checkCommercial.isChecked
+            val hideExpired = binding.checkHideExpired.isChecked
+            
+            filterAndUpdateMap(locations, showBuilding, showResidential, showCommercial, hideExpired)
+        }
+    }
+
+    private fun filterAndUpdateMap(
+        locations: List<DumpsterLocation>,
+        showBuilding: Boolean,
+        showResidential: Boolean,
+        showCommercial: Boolean,
+        hideExpired: Boolean = false
+    ) {
+        val repository = com.dumpstertracker.app.data.repository.DumpsterRepository()
+        
+        val filtered = locations.filter { location ->
+            // Type filter
+            val typeMatch = when (location.type) {
+                DumpsterType.BUILDING_PERMIT -> showBuilding
+                DumpsterType.STREET_USE_RESIDENTIAL -> showResidential
+                DumpsterType.STREET_USE_COMMERCIAL -> showCommercial
+                else -> true
+            }
+            
+            // Expiration filter
+            val expirationMatch = if (hideExpired) {
+                !repository.isExpired(location)
+            } else {
+                true
+            }
+            
+            typeMatch && expirationMatch
+        }
+        updateMapMarkers(filtered)
     }
 
     private fun hasLocationPermission(): Boolean {
@@ -382,7 +464,9 @@ class MainActivity : AppCompatActivity() {
                 ).apply {
                     addStringProperty("type", when (location.type) {
                         DumpsterType.BUILDING_PERMIT -> "building_permit"
-                        DumpsterType.STREET_USE -> "street_use"
+                        DumpsterType.STREET_USE_RESIDENTIAL -> "street_use_residential"
+                        DumpsterType.STREET_USE_COMMERCIAL -> "street_use_commercial"
+                        else -> "unknown"
                     })
                     location.address?.let { addStringProperty("address", it) }
                     location.description?.let { addStringProperty("description", it) }

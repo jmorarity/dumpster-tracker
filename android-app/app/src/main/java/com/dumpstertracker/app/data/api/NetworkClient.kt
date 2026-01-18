@@ -17,7 +17,8 @@ import java.util.concurrent.TimeUnit
  */
 object NetworkClient {
 
-    private const val BASE_URL = "https://data.seattle.gov/resource/"
+    private const val BASE_URL_SOCRATA = "https://data.seattle.gov/resource/"
+    private const val BASE_URL_ARCGIS = "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/SU_Permit_Data_Model_Relationships/FeatureServer/"
     private const val TIMEOUT_SECONDS = 30L
 
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
@@ -34,11 +35,21 @@ object NetworkClient {
         .add(KotlinJsonAdapterFactory())
         .build()
 
-    private val retrofit = Retrofit.Builder()
-        .baseUrl(BASE_URL)
-        .client(okHttpClient)
-        .addConverterFactory(MoshiConverterFactory.create(moshi))
-        .build()
+    val socrataApi: SocrataApiService by lazy {
+        Retrofit.Builder()
+            .baseUrl(BASE_URL_SOCRATA)
+            .client(okHttpClient)
+            .addConverterFactory(MoshiConverterFactory.create(moshi))
+            .build()
+            .create(SocrataApiService::class.java)
+    }
 
-    val socrataApi: SocrataApiService = retrofit.create(SocrataApiService::class.java)
+    val arcGisApi: ArcGisApiService by lazy {
+        Retrofit.Builder()
+            .baseUrl(BASE_URL_ARCGIS)
+            .client(okHttpClient)
+            .addConverterFactory(MoshiConverterFactory.create(moshi))
+            .build()
+            .create(ArcGisApiService::class.java)
+    }
 }

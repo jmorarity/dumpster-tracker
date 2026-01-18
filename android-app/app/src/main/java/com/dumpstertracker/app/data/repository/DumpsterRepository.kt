@@ -6,6 +6,7 @@ import com.dumpstertracker.app.data.model.DumpsterLocation
 import com.dumpstertracker.app.data.model.DumpsterType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -16,8 +17,8 @@ import java.util.Locale
 class DumpsterRepository {
 
     companion object {
-        // Default radius filter in miles (matches Python mock)
-        const val DEFAULT_RADIUS_MILES = 2.0
+        // Default radius filter in miles (expanded for better coverage)
+        const val DEFAULT_RADIUS_MILES = 10.0
         
         // Seattle default location (Ballard/98117) as fallback
         const val SEATTLE_DEFAULT_LAT = 47.6882
@@ -28,6 +29,7 @@ class DumpsterRepository {
     }
 
     private val api = NetworkClient.socrataApi
+    private val arcGisApi = NetworkClient.arcGisApi
     
     // Date formatters for converting ISO dates to short format
     private val isoFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US)
@@ -61,13 +63,24 @@ class DumpsterRepository {
     }
 
     /**
-     * Convert ISO date string to short format (M/d/yy)
+     * Convert ISO date string to short format (M/d/yy).
+     * Handles both with and without milliseconds.
      */
     private fun formatDate(isoDate: String?): String? {
-        if (isoDate == null) return null
+        if (isoDate.isNullOrEmpty()) return null
         return try {
-            val date = isoFormat.parse(isoDate)
-            date?.let { shortFormat.format(it) }
+            // SimpleDateFormat is not thread-safe, so we create instances locally.
+            // Try with millis first, then without.
+            val date = try {
+                SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US).parse(isoDate)
+            } catch (e: Exception) {
+                try {
+                    SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).parse(isoDate)
+                } catch (e2: Exception) {
+                    null
+                }
+            }
+            date?.let { SimpleDateFormat("M/d/yy", Locale.US).format(it) }
         } catch (e: Exception) {
             null
         }
@@ -98,28 +111,61 @@ class DumpsterRepository {
         }
     }
 
-    private suspend fun fetchStreetUsePermits(): List<DumpsterLocation> {
-        return try {
-            api.getStreetUsePermits()
-                .mapNotNull { permit ->
-                    // GeoJSON Point coordinates are [longitude, latitude]
-                    val lat = permit.location?.latitude
-                    val lng = permit.location?.longitude
-                    if (lat != null && lng != null) {
-                        DumpsterLocation(
-                            latitude = lat,
-                            longitude = lng,
-                            type = DumpsterType.STREET_USE,
-                            address = permit.address,
-                            description = permit.business ?: permit.applicationType,
-                            status = null,  // Street use doesn't have status field
-                            startDate = formatDate(permit.startDate),
-                            endDate = formatDate(permit.endDate),
-                            detailUrl = null  // No direct link for street use
-                        )
-                    } else null
-                }
+    private suspend fun fetchStreetUsePermits(): List<DumpsterLocation> = coroutineScope {
+        try {
+            // Fetch both residential and commercial dumpsters in parallel from ArcGIS
+            // USE_CODE 31B = "Stand dumpster in right-of-way"
+            // Search description for additional dumpster/container permits
+            val dumpsterDeferred = async { 
+                arcGisApi.queryPermits(
+                    where = "USE_CODE = '31B' AND PERMIT_STATUS = 'Issued'"
+                ).features.map { feature -> feature to DumpsterType.STREET_USE_RESIDENTIAL }
+            }
+            
+            // Also search for container-related permits via description
+            val containerDeferred = async { 
+                arcGisApi.queryPermits(
+                    where = "(USE_DESCRIPTION LIKE '%dumpster%' OR USE_DESCRIPTION LIKE '%container%') AND PERMIT_STATUS = 'Issued'"
+                ).features.map { feature -> feature to DumpsterType.STREET_USE_COMMERCIAL }
+            }
+            
+            val dumpsters = dumpsterDeferred.await()
+            val containers = containerDeferred.await()
+            
+            // Combine and deduplicate by permit number
+            val allPermits = (dumpsters + containers)
+                .distinctBy { (feature, _) -> feature.attributes.permitNumber }
+            
+            allPermits.mapNotNull { (feature, dumpsterType) ->
+                val attributes = feature.attributes
+                val geometry = feature.geometry
+                
+                // Get the first point of the first path
+                val firstPath = geometry?.paths?.firstOrNull()
+                val firstPoint = firstPath?.firstOrNull()
+                
+                val lng = firstPoint?.getOrNull(0)
+                val lat = firstPoint?.getOrNull(1)
+                
+                if (lat != null && lng != null) {
+                    DumpsterLocation(
+                        latitude = lat,
+                        longitude = lng,
+                        type = dumpsterType,
+                        address = attributes.address,
+                        description = attributes.useDescription 
+                            ?: attributes.projectDescription 
+                            ?: attributes.description 
+                            ?: attributes.permitSubtype,
+                        status = attributes.status,
+                        startDate = attributes.startDate?.let { epochMs -> java.util.Date(epochMs).let { d -> SimpleDateFormat("M/d/yy", Locale.US).format(d) } },
+                        endDate = attributes.endDate?.let { epochMs -> java.util.Date(epochMs).let { d -> SimpleDateFormat("M/d/yy", Locale.US).format(d) } },
+                        detailUrl = null 
+                    )
+                } else null
+            }
         } catch (e: Exception) {
+            android.util.Log.e("DumpsterRepo", "Error fetching from ArcGIS", e)
             emptyList()
         }
     }
@@ -142,5 +188,50 @@ class DumpsterRepository {
         val distanceMeters = results[0]
         val distanceMiles = distanceMeters / METERS_PER_MILE
         return distanceMiles <= radiusMiles
+    }
+
+    /**
+     * Check if a permit has expired by comparing endDate to current date,
+     * or if a building permit was issued more than 3 years ago (virtual expiry).
+     */
+    fun isExpired(location: DumpsterLocation): Boolean {
+        val dateFormat = SimpleDateFormat("M/d/yy", Locale.US)
+        val currentDate = java.util.Date()
+        
+        // Check if endDate is in the past
+        location.endDate?.let { endDateStr ->
+            try {
+                val date = dateFormat.parse(endDateStr)
+                if (date?.before(currentDate) == true) {
+                    return true
+                }
+            } catch (e: Exception) {
+                // Ignore parse errors
+            }
+        }
+        
+        // Virtual expiry: Only apply to building permits
+        // Check if issued more than 3 years ago
+        if (location.type == DumpsterType.BUILDING_PERMIT) {
+            location.startDate?.let { startDateStr ->
+                try {
+                    val issueDate = dateFormat.parse(startDateStr)
+                    if (issueDate != null) {
+                        val threeYearsAgo = java.util.Calendar.getInstance().apply {
+                            time = currentDate
+                            add(java.util.Calendar.YEAR, -3)
+                        }.time
+                        
+                        if (issueDate.before(threeYearsAgo)) {
+                            return true
+                        }
+                    }
+                } catch (e: Exception) {
+                    // Ignore parse errors
+                }
+            }
+        }
+        
+        return false
     }
 }

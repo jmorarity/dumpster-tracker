@@ -19,8 +19,9 @@ data class DumpsterLocation(
 )
 
 enum class DumpsterType {
-    BUILDING_PERMIT,  // Orange marker - inferred from building/demolition permits
-    STREET_USE        // Blue marker - direct container/dumpster permits
+    BUILDING_PERMIT,      // Orange marker - Building/Demolition permits
+    STREET_USE_RESIDENTIAL, // Blue marker - ROW-STORAGE / Residential containers
+    STREET_USE_COMMERCIAL   // Green marker - Commercial dumpsters
 }
 
 /**
@@ -49,18 +50,27 @@ data class LinkObject(
 )
 
 /**
- * Raw response from Street Use API (dataset eyde-ia6x)
- * Location is a GeoJSON Point with coordinates [longitude, latitude]
+ * Raw response from Street Use API (dataset 64p7-33q3)
+ * Updated to use SDOT Street Use Permit Data Model
  */
 @JsonClass(generateAdapter = true)
 data class StreetUseResponse(
+    // New fields for dataset 64p7-33q3
+    @Json(name = "permit_type") val permitType: String? = null,
+    @Json(name = "permit_subtype") val permitSubtype: String? = null,
+    @Json(name = "status") val status: String? = null,
+    @Json(name = "issue_date") val issueDate: String? = null,
+    @Json(name = "expiration_date") val expirationDate: String? = null,
+    @Json(name = "latitude") val latitude: String? = null,
+    @Json(name = "longitude") val longitude: String? = null,
+    @Json(name = "original_address_1") val address: String? = null,
+    @Json(name = "description") val description: String? = null,
+    @Json(name = "permit_alias") val permitAlias: String? = null,
+    
+    // Legacy fields (eyde-ia6x)
     @Json(name = "application_type") val applicationType: String? = null,
-    @Json(name = "application_number") val applicationNumber: String? = null,
     @Json(name = "location") val location: GeoJsonPoint? = null,
-    @Json(name = "business") val business: String? = null,
-    @Json(name = "address") val address: String? = null,
-    @Json(name = "start_of_public_comment_period") val startDate: String? = null,
-    @Json(name = "end_of_public_comment_period") val endDate: String? = null
+    @Json(name = "start_of_public_comment_period") val oldStartDate: String? = null
 )
 
 /**

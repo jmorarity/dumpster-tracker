@@ -63,7 +63,7 @@ class MapViewModel : ViewModel() {
     /**
      * Load dumpster locations centered on current location.
      */
-    fun loadDumpsterLocations() {
+    fun loadDumpsterLocations(radiusMiles: Double = DumpsterRepository.DEFAULT_RADIUS_MILES) {
         val center = _currentLocation.value ?: return
 
         _uiState.value = UiState.Loading
@@ -71,7 +71,8 @@ class MapViewModel : ViewModel() {
         viewModelScope.launch {
             val result = repository.getDumpsterLocations(
                 centerLat = center.latitude,
-                centerLng = center.longitude
+                centerLng = center.longitude,
+                radiusMiles = radiusMiles
             )
 
             result.fold(

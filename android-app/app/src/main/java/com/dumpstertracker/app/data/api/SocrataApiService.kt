@@ -1,7 +1,6 @@
 package com.dumpstertracker.app.data.api
 
 import com.dumpstertracker.app.data.model.BuildingPermitResponse
-import com.dumpstertracker.app.data.model.StreetUseResponse
 import retrofit2.http.GET
 import retrofit2.http.Query
 
@@ -10,8 +9,10 @@ import retrofit2.http.Query
  * 
  * Base URL: https://data.seattle.gov/resource/
  * 
- * Building Permits: 76t5-zqzr
- * Street Use Permits: eyde-ia6x
+ * Building Permits: 76t5-zqzr (Active)
+ * 
+ * NOTE: Street Use Permits have been migrated to ArcGIS.
+ * See ArcGisApiService for dumpster/container permit queries.
  */
 interface SocrataApiService {
 
@@ -24,14 +25,4 @@ interface SocrataApiService {
         @Query("\$where") whereClause: String = "permittypemapped IN ('Building', 'Demolition') AND statuscurrent LIKE '%Issued%'",
         @Query("\$limit") limit: Int = 1000
     ): List<BuildingPermitResponse>
-
-    /**
-     * Fetch street use permits for containers/dumpsters.
-     * Filters: Application type contains Container or Dumpster
-     */
-    @GET("eyde-ia6x.json")
-    suspend fun getStreetUsePermits(
-        @Query("\$where") whereClause: String = "application_type LIKE '%Container%' OR application_type LIKE '%Dumpster%'",
-        @Query("\$limit") limit: Int = 1000
-    ): List<StreetUseResponse>
 }
