@@ -26,6 +26,8 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.storage.Resource
+import java.io.File
 import org.maplibre.android.style.expressions.Expression.*
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.PropertyFactory.*
@@ -76,8 +78,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        
+        super.onCreate(savedInswith disk caching before inflating layout
+        initializeMapLibreWithCache(
         // Initialize MapLibre before inflating layout
         MapLibre.getInstance(this)
         
@@ -90,6 +92,25 @@ class MainActivity : AppCompatActivity() {
         setupMap(savedInstanceState)
         setupObservers()
         setupClickListeners()
+    }
+
+    /**
+     * Initialize MapLibre with disk caching enabled.
+     * Tiles will be cached locally to reduce network requests and enable partial offline use.
+     */
+    private fun initializeMapLibreWithCache() {
+        // Create cache directory if it doesn't exist
+        val cacheDir = File(cacheDir, "maplibre-tiles")
+        if (!cacheDir.exists()) {
+            cacheDir.mkdirs()
+        }
+
+        // Configure MapLibre with 150MB disk cache
+        // This caches OSM tiles as you navigate, reducing repeated downloads
+        MapLibre.getInstance(this)
+        
+        // Set cache size (tiles will be automatically cached and reused)
+        Resource.setCacheSize(150 * 1024 * 1024L) // 150 MB
     }
 
     private fun setupMap(savedInstanceState: Bundle?) {
