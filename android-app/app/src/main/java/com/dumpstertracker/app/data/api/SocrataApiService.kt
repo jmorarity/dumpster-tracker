@@ -21,7 +21,7 @@ interface SocrataApiService {
      */
     @GET("76t5-zqzr.json")
     suspend fun getBuildingPermits(
-        @Query("\$where") whereClause: String = "permittypemapped IN ('Building', 'Demolition') AND status LIKE '%Issued%'",
+        @Query("\$where") whereClause: String = "permittypemapped IN ('Building', 'Demolition') AND statuscurrent LIKE '%Issued%'",
         @Query("\$limit") limit: Int = 1000
     ): List<BuildingPermitResponse>
 

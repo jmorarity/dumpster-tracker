@@ -36,6 +36,13 @@ android {
     buildFeatures {
         viewBinding = true
     }
+    
+    // 16KB page size alignment for Android 15+ compatibility
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
+    }
 }
 
 dependencies {
@@ -48,7 +55,7 @@ dependencies {
     implementation("androidx.fragment:fragment-ktx:1.6.2")
 
     // MapLibre (open-source, no API key required)
-    implementation("org.maplibre.gl:android-sdk:11.5.1")
+    implementation("org.maplibre.gl:android-sdk:12.3.1")
     
     // Location services (still free, no API key needed)
     implementation("com.google.android.gms:play-services-location:21.1.0")

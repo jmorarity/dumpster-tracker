@@ -7,6 +7,8 @@ import com.dumpstertracker.app.data.model.DumpsterType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 /**
  * Repository for fetching and filtering dumpster locations from Socrata API.
@@ -26,6 +28,10 @@ class DumpsterRepository {
     }
 
     private val api = NetworkClient.socrataApi
+    
+    // Date formatters for converting ISO dates to short format
+    private val isoFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US)
+    private val shortFormat = SimpleDateFormat("M/d/yy", Locale.US)
 
     /**
      * Fetch all dumpster locations from both data sources.
@@ -54,6 +60,19 @@ class DumpsterRepository {
         }
     }
 
+    /**
+     * Convert ISO date string to short format (M/d/yy)
+     */
+    private fun formatDate(isoDate: String?): String? {
+        if (isoDate == null) return null
+        return try {
+            val date = isoFormat.parse(isoDate)
+            date?.let { shortFormat.format(it) }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     private suspend fun fetchBuildingPermits(): List<DumpsterLocation> {
         return try {
             api.getBuildingPermits()
@@ -65,7 +84,12 @@ class DumpsterRepository {
                             latitude = lat,
                             longitude = lng,
                             type = DumpsterType.BUILDING_PERMIT,
-                            description = permit.description ?: permit.permitType
+                            address = permit.address,
+                            description = permit.description ?: permit.permitType,
+                            status = permit.status,
+                            startDate = formatDate(permit.issuedDate),
+                            endDate = formatDate(permit.expiresDate),
+                            detailUrl = permit.link?.url
                         )
                     } else null
                 }
@@ -78,14 +102,20 @@ class DumpsterRepository {
         return try {
             api.getStreetUsePermits()
                 .mapNotNull { permit ->
-                    val lat = permit.location?.latitude?.toDoubleOrNull()
-                    val lng = permit.location?.longitude?.toDoubleOrNull()
+                    // GeoJSON Point coordinates are [longitude, latitude]
+                    val lat = permit.location?.latitude
+                    val lng = permit.location?.longitude
                     if (lat != null && lng != null) {
                         DumpsterLocation(
                             latitude = lat,
                             longitude = lng,
                             type = DumpsterType.STREET_USE,
-                            description = permit.useDescription ?: permit.applicationType
+                            address = permit.address,
+                            description = permit.business ?: permit.applicationType,
+                            status = null,  // Street use doesn't have status field
+                            startDate = formatDate(permit.startDate),
+                            endDate = formatDate(permit.endDate),
+                            detailUrl = null  // No direct link for street use
                         )
                     } else null
                 }

@@ -111,6 +111,7 @@ class MainActivity : AppCompatActivity() {
             val styleJson = """
             {
                 "version": 8,
+                "glyphs": "https://fonts.openmaptiles.org/{fontstack}/{range}.pbf",
                 "sources": {
                     "osm": {
                         "type": "raster",
@@ -132,6 +133,15 @@ class MainActivity : AppCompatActivity() {
             map.setStyle(Style.Builder().fromJson(styleJson)) { style ->
                 setupClusteringLayers(style)
                 
+                // CRITICAL FIX: The ViewModel observer might have fired before the map style was ready.
+                // Re-apply the data now that the Source exists.
+                viewModel.dumpsterLocations.value?.let { locations ->
+                    if (locations.isNotEmpty()) {
+                         android.util.Log.d("DumpsterTracker", "Refreshing map with ${locations.size} locations after style load")
+                         updateMapMarkers(locations)
+                    }
+                }
+
                 // Request location permission or use default
                 if (hasLocationPermission()) {
                     getCurrentLocation()
@@ -151,88 +161,117 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupClusteringLayers(style: Style) {
-        // Add GeoJSON source with clustering enabled
+        // GeoJSON source WITH clustering enabled
         val geoJsonOptions = GeoJsonOptions()
             .withCluster(true)
             .withClusterMaxZoom(14)
             .withClusterRadius(50)
 
-        style.addSource(
-            GeoJsonSource(SOURCE_ID, FeatureCollection.fromFeatures(emptyList()), geoJsonOptions)
+        // IMPORTANT: Initialize with empty FeatureCollection when clustering is enabled
+        val geoJsonSource = GeoJsonSource(
+            SOURCE_ID, 
+            FeatureCollection.fromFeatures(emptyList()), 
+            geoJsonOptions
         )
+        style.addSource(geoJsonSource)
 
-        // Cluster circles (aggregated points)
-        style.addLayer(
-            CircleLayer(CLUSTER_LAYER_ID, SOURCE_ID)
-                .withProperties(
-                    circleColor(
-                        step(
-                            get("point_count"),
-                            literal(COLOR_CLUSTER_SMALL),
-                            stop(10, COLOR_CLUSTER_MEDIUM),
-                            stop(50, COLOR_CLUSTER_LARGE)
-                        )
-                    ),
-                    circleRadius(
-                        step(
-                            get("point_count"),
-                            literal(15f),
-                            stop(10, 20f),
-                            stop(50, 25f)
-                        )
-                    ),
-                    circleStrokeWidth(2f),
-                    circleStrokeColor(Color.WHITE)
-                )
-                .withFilter(has("point_count"))
+        // LAYER 1: Cluster circles - SIMPLIFED (No Steps, just blue)
+        val clusterLayer = CircleLayer(CLUSTER_LAYER_ID, SOURCE_ID)
+        clusterLayer.setProperties(
+            circleColor(Color.parseColor("#51bbd6")),
+            circleRadius(20f),
+            circleStrokeColor(Color.WHITE),
+            circleStrokeWidth(2f)
         )
+        // Use explicit check for cluster property
+        clusterLayer.setFilter(has("point_count"))
+        style.addLayer(clusterLayer)
 
-        // Cluster count labels
-        style.addLayer(
-            SymbolLayer(CLUSTER_COUNT_LAYER_ID, SOURCE_ID)
-                .withProperties(
-                    textField(toString(get("point_count"))),
-                    textSize(12f),
-                    textColor(Color.WHITE),
-                    textIgnorePlacement(true),
-                    textAllowOverlap(true)
-                )
-                .withFilter(has("point_count"))
+        // LAYER 2: Cluster Text
+        val countLayer = SymbolLayer(CLUSTER_COUNT_LAYER_ID, SOURCE_ID)
+        countLayer.setProperties(
+            textField(org.maplibre.android.style.expressions.Expression.toString(get("point_count"))),
+            textSize(12f),
+            textColor(Color.WHITE),
+            textIgnorePlacement(true),
+            textAllowOverlap(true),
+            // CRITICAL: Must specify a font stack that matches the glyphs URL
+            textFont(arrayOf("Open Sans Regular"))
         )
+        countLayer.setFilter(has("point_count"))
+        style.addLayer(countLayer)
 
-        // Individual unclustered points - Building Permits (orange)
-        style.addLayer(
-            CircleLayer(UNCLUSTERED_BUILDING_LAYER_ID, SOURCE_ID)
-                .withProperties(
-                    circleColor(COLOR_BUILDING_PERMIT),
-                    circleRadius(8f),
-                    circleStrokeWidth(2f),
-                    circleStrokeColor(Color.WHITE)
-                )
-                .withFilter(
-                    all(
-                        not(has("point_count")),
-                        eq(get("type"), literal("building_permit"))
-                    )
-                )
+        // LAYER 3: Individual unclustered points
+        // Restore standard behavior: Only show points that are NOT clusters
+        val pointLayer = CircleLayer(UNCLUSTERED_LAYER_ID, SOURCE_ID)
+        pointLayer.setProperties(
+            circleColor(Color.parseColor("#FF6D00")),
+            circleRadius(10f),
+            circleStrokeWidth(2f),
+            circleStrokeColor(Color.WHITE)
         )
+        pointLayer.setFilter(not(has("point_count")))
+        style.addLayer(pointLayer)
 
-        // Individual unclustered points - Street Use (blue)
-        style.addLayer(
-            CircleLayer(UNCLUSTERED_STREET_LAYER_ID, SOURCE_ID)
-                .withProperties(
-                    circleColor(COLOR_STREET_USE),
-                    circleRadius(8f),
-                    circleStrokeWidth(2f),
-                    circleStrokeColor(Color.WHITE)
-                )
-                .withFilter(
-                    all(
-                        not(has("point_count")),
-                        eq(get("type"), literal("street_use"))
-                    )
-                )
-        )
+        // Click listener
+        mapLibreMap?.addOnMapClickListener { latLng ->
+            val screenPoint = mapLibreMap?.projection?.toScreenLocation(latLng)
+            screenPoint?.let { sp ->
+                val features = mapLibreMap?.queryRenderedFeatures(sp, UNCLUSTERED_LAYER_ID)
+                if (!features.isNullOrEmpty()) {
+                    showMarkerInfoPopup(features[0])
+                    return@addOnMapClickListener true
+                }
+            }
+            false
+        }
+    }
+
+    /**
+     * Show info popup when an individual marker is tapped.
+     */
+    private fun showMarkerInfoPopup(feature: Feature) {
+        val type = feature.getStringProperty("type") ?: "unknown"
+        val address = feature.getStringProperty("address") ?: "Unknown location"
+        val description = feature.getStringProperty("description") ?: ""
+        val status = feature.getStringProperty("status") ?: ""
+        val startDate = feature.getStringProperty("startDate") ?: ""
+        val endDate = feature.getStringProperty("endDate") ?: ""
+        val detailUrl = feature.getStringProperty("detailUrl")
+        
+        val typeLabel = if (type == "building_permit") "Building/Demolition Permit" else "Street Use Permit"
+        
+        val message = StringBuilder()
+        message.append("Type: $typeLabel")
+        if (description.isNotEmpty()) {
+            val shortDesc = if (description.length > 150) description.take(150) + "..." else description
+            message.append("\n\nDescription:\n$shortDesc")
+        }
+        if (status.isNotEmpty()) {
+            message.append("\n\nStatus: $status")
+        }
+        if (startDate.isNotEmpty() || endDate.isNotEmpty()) {
+            val dateRange = listOfNotNull(
+                startDate.takeIf { it.isNotEmpty() },
+                endDate.takeIf { it.isNotEmpty() }
+            ).joinToString(" – ")
+            if (dateRange.isNotEmpty()) {
+                message.append("\n\nDates: $dateRange")
+            }
+        }
+        
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(address)
+            .setMessage(message.toString())
+            .setPositiveButton("Close", null)
+        
+        if (!detailUrl.isNullOrEmpty()) {
+            dialog.setNeutralButton("View Details") { _, _ ->
+                startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(detailUrl)))
+            }
+        }
+        
+        dialog.show()
     }
 
     private fun setupObservers() {
@@ -345,11 +384,23 @@ class MainActivity : AppCompatActivity() {
                         DumpsterType.BUILDING_PERMIT -> "building_permit"
                         DumpsterType.STREET_USE -> "street_use"
                     })
+                    location.address?.let { addStringProperty("address", it) }
                     location.description?.let { addStringProperty("description", it) }
+                    location.status?.let { addStringProperty("status", it) }
+                    location.startDate?.let { addStringProperty("startDate", it) }
+                    location.endDate?.let { addStringProperty("endDate", it) }
+                    location.detailUrl?.let { addStringProperty("detailUrl", it) }
                 }
             }
             
-            source?.setGeoJson(FeatureCollection.fromFeatures(features))
+            val featureCollection = FeatureCollection.fromFeatures(features)
+            source?.setGeoJson(featureCollection)
+            
+            if (source == null) {
+                android.util.Log.e("DumpsterTracker", "Source was null during update! Data lost.")
+            } else {
+                android.util.Log.d("DumpsterTracker", "Updated map with ${locations.size} locations, ${features.size} features")
+            }
         }
     }
 
@@ -391,19 +442,9 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val DEFAULT_ZOOM = 14.0
-
-        // Source and layer IDs
         private const val SOURCE_ID = "dumpster-source"
         private const val CLUSTER_LAYER_ID = "clusters"
         private const val CLUSTER_COUNT_LAYER_ID = "cluster-count"
-        private const val UNCLUSTERED_BUILDING_LAYER_ID = "unclustered-building"
-        private const val UNCLUSTERED_STREET_LAYER_ID = "unclustered-street"
-
-        // Colors
-        private const val COLOR_BUILDING_PERMIT = "#FF9800"  // Orange
-        private const val COLOR_STREET_USE = "#2196F3"       // Blue
-        private const val COLOR_CLUSTER_SMALL = "#51bbd6"
-        private const val COLOR_CLUSTER_MEDIUM = "#f1f075"
-        private const val COLOR_CLUSTER_LARGE = "#f28cb1"
+        private const val UNCLUSTERED_LAYER_ID = "unclustered-points"
     }
 }
