@@ -15,9 +15,6 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        // Load Maps API key from gradle.properties
-        manifestPlaceholders["MAPS_API_KEY"] = project.findProperty("MAPS_API_KEY") ?: ""
     }
 
     buildTypes {
@@ -50,10 +47,11 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.8.2")
     implementation("androidx.fragment:fragment-ktx:1.6.2")
 
-    // Google Maps
-    implementation("com.google.android.gms:play-services-maps:18.2.0")
+    // MapLibre (open-source, no API key required)
+    implementation("org.maplibre.gl:android-sdk:11.0.0")
+    
+    // Location services (still free, no API key needed)
     implementation("com.google.android.gms:play-services-location:21.1.0")
-    implementation("com.google.maps.android:android-maps-utils:3.8.2")
 
     // Networking - Retrofit + Moshi
     implementation("com.squareup.retrofit2:retrofit:2.9.0")

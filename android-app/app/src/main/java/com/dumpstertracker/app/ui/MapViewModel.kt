@@ -6,7 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dumpstertracker.app.data.model.DumpsterLocation
 import com.dumpstertracker.app.data.repository.DumpsterRepository
-import com.google.android.gms.maps.model.LatLng
+import org.maplibre.android.geometry.LatLng
 import kotlinx.coroutines.launch
 
 /**

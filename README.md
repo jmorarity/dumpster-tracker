@@ -15,7 +15,7 @@ dumpster-tracker/
 
 ## Android App
 
-The Android app displays a Google Map centered on your GPS location with clustered markers showing:
+The Android app displays a MapLibre map (open-source, no API key required) centered on your GPS location with clustered markers showing:
 - **Orange markers**: Building/demolition permits (inferred dumpster locations)
 - **Blue markers**: Street use permits for containers/dumpsters
 
@@ -23,18 +23,17 @@ The Android app displays a Google Map centered on your GPS location with cluster
 - Android Studio (latest)
 - Android SDK 35 (compileSdk)
 - Minimum Android 11 (API 30)
-- Google Maps API key
+- No API key required (uses OpenStreetMap tiles)
 
 ### Setup
 
 1. Open `android-app/` folder in Android Studio
-2. Get a Google Maps API key from [Google Cloud Console](https://console.cloud.google.com/)
-3. Enable "Maps SDK for Android" in your Google Cloud project
-4. Add your API key to `android-app/gradle.properties`:
-   ```
-   MAPS_API_KEY=your_actual_api_key_here
-   ```
-5. Build and run on device/emulator
+2. Sync Gradle dependencies
+3. Build and run on device/emulator
+
+**Note:** The app uses public OpenStreetMap tile servers for hobby/personal use.
+For production apps with higher traffic, consider using a tile provider like
+MapTiler (free tier available) or self-hosting tiles.
 
 ### Data Sources
 

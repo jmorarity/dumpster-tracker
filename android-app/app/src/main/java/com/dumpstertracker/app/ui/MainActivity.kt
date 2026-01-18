@@ -3,6 +3,7 @@ package com.dumpstertracker.app.ui
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
@@ -17,34 +18,44 @@ import com.dumpstertracker.app.databinding.ActivityMainBinding
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.GoogleMap
-import com.google.android.gms.maps.OnMapReadyCallback
-import com.google.android.gms.maps.SupportMapFragment
-import com.google.android.gms.maps.model.BitmapDescriptorFactory
-import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.MarkerOptions
 import com.google.android.gms.tasks.CancellationTokenSource
-import com.google.maps.android.clustering.ClusterItem
-import com.google.maps.android.clustering.ClusterManager
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression.*
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.PropertyFactory.*
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonOptions
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.Point
 
 /**
- * Main activity displaying a Google Map with clustered dumpster markers.
+ * Main activity displaying a MapLibre map with clustered dumpster markers.
  * 
  * UI Elements:
- * - Full-screen Google Map with pan/zoom
+ * - Full-screen MapLibre map with pan/zoom (OpenStreetMap tiles, no API key)
  * - Two marker types: orange (building permits) and blue (street use)
  * - "My Location" button to recenter on GPS
  * - Loading indicator during data fetch
  * - Legend showing marker types
+ * 
+ * Note: Uses public OSM tile server for hobby/personal use only.
+ * For production apps, use a tile provider with appropriate terms.
  */
-class MainActivity : AppCompatActivity(), OnMapReadyCallback {
+class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private val viewModel: MapViewModel by viewModels()
 
-    private var googleMap: GoogleMap? = null
-    private var clusterManager: ClusterManager<DumpsterClusterItem>? = null
+    private lateinit var mapView: MapView
+    private var mapLibreMap: MapLibreMap? = null
     private lateinit var fusedLocationClient: FusedLocationProviderClient
 
     private val locationPermissionRequest = registerForActivityResult(
@@ -52,17 +63,12 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     ) { permissions ->
         when {
             permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true -> {
-                // Precise location granted
-                enableMyLocation()
                 getCurrentLocation()
             }
             permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true -> {
-                // Approximate location granted (API 31+)
-                enableMyLocation()
                 getCurrentLocation()
             }
             else -> {
-                // No location permission, use default
                 Toast.makeText(this, "Using default Seattle location", Toast.LENGTH_SHORT).show()
                 viewModel.useDefaultLocation()
             }
@@ -71,20 +77,153 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        
+        // Initialize MapLibre before inflating layout
+        MapLibre.getInstance(this)
+        
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
+        mapView = binding.mapView
 
-        setupMap()
+        setupMap(savedInstanceState)
         setupObservers()
         setupClickListeners()
     }
 
-    private fun setupMap() {
-        val mapFragment = supportFragmentManager
-            .findFragmentById(R.id.map_fragment) as SupportMapFragment
-        mapFragment.getMapAsync(this)
+    private fun setupMap(savedInstanceState: Bundle?) {
+        mapView.onCreate(savedInstanceState)
+        mapView.getMapAsync { map ->
+            mapLibreMap = map
+
+            // Use OpenStreetMap raster tiles (free, no API key)
+            // Note: Respect OSM tile usage policy for hobby/personal use
+            val styleJson = """
+            {
+                "version": 8,
+                "sources": {
+                    "osm": {
+                        "type": "raster",
+                        "tiles": ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+                        "tileSize": 256,
+                        "attribution": "© OpenStreetMap contributors"
+                    }
+                },
+                "layers": [{
+                    "id": "osm-tiles",
+                    "type": "raster",
+                    "source": "osm",
+                    "minzoom": 0,
+                    "maxzoom": 19
+                }]
+            }
+            """.trimIndent()
+
+            map.setStyle(Style.Builder().fromJson(styleJson)) { style ->
+                setupClusteringLayers(style)
+                
+                // Request location permission or use default
+                if (hasLocationPermission()) {
+                    getCurrentLocation()
+                } else {
+                    requestLocationPermission()
+                }
+            }
+
+            // Enable zoom controls
+            map.uiSettings.apply {
+                isZoomGesturesEnabled = true
+                isScrollGesturesEnabled = true
+                isRotateGesturesEnabled = true
+                isTiltGesturesEnabled = true
+            }
+        }
+    }
+
+    private fun setupClusteringLayers(style: Style) {
+        // Add GeoJSON source with clustering enabled
+        val geoJsonOptions = GeoJsonOptions()
+            .withCluster(true)
+            .withClusterMaxZoom(14)
+            .withClusterRadius(50)
+
+        style.addSource(
+            GeoJsonSource(SOURCE_ID, FeatureCollection.fromFeatures(emptyList()), geoJsonOptions)
+        )
+
+        // Cluster circles (aggregated points)
+        style.addLayer(
+            CircleLayer(CLUSTER_LAYER_ID, SOURCE_ID)
+                .withProperties(
+                    circleColor(
+                        step(
+                            get("point_count"),
+                            literal(COLOR_CLUSTER_SMALL),
+                            stop(10, COLOR_CLUSTER_MEDIUM),
+                            stop(50, COLOR_CLUSTER_LARGE)
+                        )
+                    ),
+                    circleRadius(
+                        step(
+                            get("point_count"),
+                            literal(15f),
+                            stop(10, 20f),
+                            stop(50, 25f)
+                        )
+                    ),
+                    circleStrokeWidth(2f),
+                    circleStrokeColor(Color.WHITE)
+                )
+                .withFilter(has("point_count"))
+        )
+
+        // Cluster count labels
+        style.addLayer(
+            SymbolLayer(CLUSTER_COUNT_LAYER_ID, SOURCE_ID)
+                .withProperties(
+                    textField(toString(get("point_count"))),
+                    textSize(12f),
+                    textColor(Color.WHITE),
+                    textIgnorePlacement(true),
+                    textAllowOverlap(true)
+                )
+                .withFilter(has("point_count"))
+        )
+
+        // Individual unclustered points - Building Permits (orange)
+        style.addLayer(
+            CircleLayer(UNCLUSTERED_BUILDING_LAYER_ID, SOURCE_ID)
+                .withProperties(
+                    circleColor(COLOR_BUILDING_PERMIT),
+                    circleRadius(8f),
+                    circleStrokeWidth(2f),
+                    circleStrokeColor(Color.WHITE)
+                )
+                .withFilter(
+                    all(
+                        not(has("point_count")),
+                        eq(get("type"), literal("building_permit"))
+                    )
+                )
+        )
+
+        // Individual unclustered points - Street Use (blue)
+        style.addLayer(
+            CircleLayer(UNCLUSTERED_STREET_LAYER_ID, SOURCE_ID)
+                .withProperties(
+                    circleColor(COLOR_STREET_USE),
+                    circleRadius(8f),
+                    circleStrokeWidth(2f),
+                    circleStrokeColor(Color.WHITE)
+                )
+                .withFilter(
+                    all(
+                        not(has("point_count")),
+                        eq(get("type"), literal("street_use"))
+                    )
+                )
+        )
     }
 
     private fun setupObservers() {
@@ -98,7 +237,6 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 is MapViewModel.UiState.Success -> {
                     binding.progressBar.visibility = View.GONE
                     binding.statusText.text = getString(R.string.locations_found, state.count)
-                    // Hide status after delay
                     binding.statusText.postDelayed({
                         binding.statusText.visibility = View.GONE
                     }, 3000)
@@ -116,8 +254,13 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
 
         viewModel.currentLocation.observe(this) { location ->
-            googleMap?.animateCamera(
-                CameraUpdateFactory.newLatLngZoom(location, DEFAULT_ZOOM)
+            mapLibreMap?.animateCamera(
+                CameraUpdateFactory.newCameraPosition(
+                    CameraPosition.Builder()
+                        .target(LatLng(location.latitude, location.longitude))
+                        .zoom(DEFAULT_ZOOM)
+                        .build()
+                )
             )
         }
 
@@ -136,33 +279,6 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             } else {
                 requestLocationPermission()
             }
-        }
-    }
-
-    override fun onMapReady(map: GoogleMap) {
-        googleMap = map
-
-        // Setup cluster manager
-        clusterManager = ClusterManager<DumpsterClusterItem>(this, map).apply {
-            renderer = DumpsterClusterRenderer(this@MainActivity, map, this)
-        }
-
-        map.setOnCameraIdleListener(clusterManager)
-        map.setOnMarkerClickListener(clusterManager)
-
-        // Enable map UI controls
-        map.uiSettings.apply {
-            isZoomControlsEnabled = true
-            isCompassEnabled = true
-            isMapToolbarEnabled = false
-        }
-
-        // Request location permission or use default
-        if (hasLocationPermission()) {
-            enableMyLocation()
-            getCurrentLocation()
-        } else {
-            requestLocationPermission()
         }
     }
 
@@ -185,11 +301,6 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     @SuppressLint("MissingPermission")
-    private fun enableMyLocation() {
-        googleMap?.isMyLocationEnabled = true
-    }
-
-    @SuppressLint("MissingPermission")
     private fun getCurrentLocation() {
         val cancellationToken = CancellationTokenSource()
         
@@ -200,7 +311,6 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             if (location != null) {
                 viewModel.updateLocation(location.latitude, location.longitude)
             } else {
-                // Fall back to last known location
                 fusedLocationClient.lastLocation.addOnSuccessListener { lastLocation ->
                     if (lastLocation != null) {
                         viewModel.updateLocation(lastLocation.latitude, lastLocation.longitude)
@@ -215,39 +325,76 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun updateMapMarkers(locations: List<DumpsterLocation>) {
-        clusterManager?.let { manager ->
-            manager.clearItems()
+        mapLibreMap?.getStyle { style ->
+            val source = style.getSourceAs<GeoJsonSource>(SOURCE_ID)
             
-            locations.forEach { location ->
-                manager.addItem(DumpsterClusterItem(location))
+            val features = locations.map { location ->
+                Feature.fromGeometry(
+                    Point.fromLngLat(location.longitude, location.latitude)
+                ).apply {
+                    addStringProperty("type", when (location.type) {
+                        DumpsterType.BUILDING_PERMIT -> "building_permit"
+                        DumpsterType.STREET_USE -> "street_use"
+                    })
+                    location.description?.let { addStringProperty("description", it) }
+                }
             }
             
-            manager.cluster()
+            source?.setGeoJson(FeatureCollection.fromFeatures(features))
         }
+    }
+
+    // MapView lifecycle methods
+    override fun onStart() {
+        super.onStart()
+        mapView.onStart()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        mapView.onResume()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        mapView.onPause()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        mapView.onStop()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        mapView.onSaveInstanceState(outState)
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        mapView.onLowMemory()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        mapView.onDestroy()
     }
 
     companion object {
-        private const val DEFAULT_ZOOM = 14f
-    }
-}
+        private const val DEFAULT_ZOOM = 14.0
 
-/**
- * Cluster item wrapper for DumpsterLocation.
- */
-class DumpsterClusterItem(
-    val dumpsterLocation: DumpsterLocation
-) : ClusterItem {
-    
-    override fun getPosition(): LatLng = 
-        LatLng(dumpsterLocation.latitude, dumpsterLocation.longitude)
-    
-    override fun getTitle(): String = 
-        when (dumpsterLocation.type) {
-            DumpsterType.BUILDING_PERMIT -> "Building Permit"
-            DumpsterType.STREET_USE -> "Street Use Permit"
-        }
-    
-    override fun getSnippet(): String? = dumpsterLocation.description
-    
-    override fun getZIndex(): Float = 0f
+        // Source and layer IDs
+        private const val SOURCE_ID = "dumpster-source"
+        private const val CLUSTER_LAYER_ID = "clusters"
+        private const val CLUSTER_COUNT_LAYER_ID = "cluster-count"
+        private const val UNCLUSTERED_BUILDING_LAYER_ID = "unclustered-building"
+        private const val UNCLUSTERED_STREET_LAYER_ID = "unclustered-street"
+
+        // Colors
+        private const val COLOR_BUILDING_PERMIT = "#FF9800"  // Orange
+        private const val COLOR_STREET_USE = "#2196F3"       // Blue
+        private const val COLOR_CLUSTER_SMALL = "#51bbd6"
+        private const val COLOR_CLUSTER_MEDIUM = "#f1f075"
+        private const val COLOR_CLUSTER_LARGE = "#f28cb1"
+    }
 }
