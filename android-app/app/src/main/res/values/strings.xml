@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">Dumpster Tracker</string>
+    
+    <!-- Legend -->
+    <string name="legend_title">Marker Types</string>
+    <string name="legend_building_permit">Building Permit</string>
+    <string name="legend_street_use">Street Use Permit</string>
+    
+    <!-- Status messages -->
+    <string name="loading_data">Loading dumpster locations…</string>
+    <string name="locations_found">%d locations found</string>
+    <string name="error_loading">Error: %s</string>
+    
+    <!-- Buttons -->
+    <string name="recenter_description">Recenter on my location</string>
+</resources>
