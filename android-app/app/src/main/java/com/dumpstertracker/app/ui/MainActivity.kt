@@ -177,6 +177,29 @@ class MainActivity : AppCompatActivity() {
         )
         style.addSource(geoJsonSource)
 
+        // USER LOCATION SOURCE - for current location indicator
+        val userLocationSource = GeoJsonSource(USER_LOCATION_SOURCE_ID)
+        style.addSource(userLocationSource)
+
+        // USER LOCATION LAYER - Outer accuracy circle (light blue)
+        val userAccuracyLayer = CircleLayer(USER_ACCURACY_LAYER_ID, USER_LOCATION_SOURCE_ID)
+        userAccuracyLayer.setProperties(
+            circleColor(Color.parseColor("#4DA6FF")),
+            circleRadius(15f),
+            circleOpacity(0.3f)
+        )
+        style.addLayer(userAccuracyLayer)
+
+        // USER LOCATION LAYER - Inner dot (bright blue)
+        val userLocationLayer = CircleLayer(USER_LOCATION_LAYER_ID, USER_LOCATION_SOURCE_ID)
+        userLocationLayer.setProperties(
+            circleColor(Color.parseColor("#2196F3")),
+            circleRadius(8f),
+            circleStrokeWidth(2f),
+            circleStrokeColor(Color.WHITE)
+        )
+        style.addLayer(userLocationLayer)
+
         // LAYER 1: Cluster circles (Purple to distinguish from blue residential pins)
         val clusterLayer = CircleLayer(CLUSTER_LAYER_ID, SOURCE_ID)
         clusterLayer.setProperties(
@@ -386,6 +409,7 @@ class MainActivity : AppCompatActivity() {
         
         val radioRadius = bottomSheetView.findViewById<RadioGroup>(R.id.radio_radius)
         val checkHideExpired = bottomSheetView.findViewById<CheckBox>(R.id.check_hide_expired)
+        val btnAbout = bottomSheetView.findViewById<android.widget.Button>(R.id.btn_about)
         
         // Set current values
         checkHideExpired.isChecked = hideExpiredPermits
@@ -415,6 +439,12 @@ class MainActivity : AppCompatActivity() {
         checkHideExpired.setOnCheckedChangeListener { _, isChecked ->
             hideExpiredPermits = isChecked
             applyFilters()
+        }
+        
+        // Handle About button
+        btnAbout.setOnClickListener {
+            showAboutDialog()
+            bottomSheetDialog.dismiss()
         }
         
         bottomSheetDialog.show()
@@ -477,10 +507,12 @@ class MainActivity : AppCompatActivity() {
         ).addOnSuccessListener { location ->
             if (location != null) {
                 viewModel.updateLocation(location.latitude, location.longitude)
+                updateUserLocationMarker(location.latitude, location.longitude)
             } else {
                 fusedLocationClient.lastLocation.addOnSuccessListener { lastLocation ->
                     if (lastLocation != null) {
                         viewModel.updateLocation(lastLocation.latitude, lastLocation.longitude)
+                        updateUserLocationMarker(lastLocation.latitude, lastLocation.longitude)
                     } else {
                         viewModel.useDefaultLocation()
                     }
@@ -520,6 +552,28 @@ class MainActivity : AppCompatActivity() {
                 android.util.Log.e("DumpsterTracker", "Source was null during update! Data lost.")
             } else {
                 android.util.Log.d("DumpsterTracker", "Updated map with ${locations.size} locations, ${features.size} features")
+            }
+        }
+    }
+
+    private fun showAboutDialog() {
+        val version = getString(R.string.app_version)
+        val aboutMessage = getString(R.string.about_message, version)
+        
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.about_title)
+            .setMessage(aboutMessage)
+            .setPositiveButton("Close", null)
+            .show()
+    }
+
+    private fun updateUserLocationMarker(latitude: Double, longitude: Double) {
+        mapLibreMap?.getStyle { style ->
+            val source = style.getSourceAs<GeoJsonSource>(USER_LOCATION_SOURCE_ID)
+            if (source != null) {
+                val point = Point.fromLngLat(longitude, latitude)
+                val feature = Feature.fromGeometry(point)
+                source.setGeoJson(FeatureCollection.fromFeatures(listOf(feature)))
             }
         }
     }
@@ -566,5 +620,8 @@ class MainActivity : AppCompatActivity() {
         private const val CLUSTER_LAYER_ID = "clusters"
         private const val CLUSTER_COUNT_LAYER_ID = "cluster-count"
         private const val UNCLUSTERED_LAYER_ID = "unclustered-points"
+        private const val USER_LOCATION_SOURCE_ID = "user-location-source"
+        private const val USER_LOCATION_LAYER_ID = "user-location-dot"
+        private const val USER_ACCURACY_LAYER_ID = "user-accuracy-circle"
     }
 }
