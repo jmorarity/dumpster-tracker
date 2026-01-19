@@ -9,16 +9,19 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 /**
- * Repository for fetching and filtering dumpster locations from Socrata API.
+ * Repository for fetching and filtering dumpster locations from multiple data sources:
+ * - Seattle Open Data (Socrata): Building Permits
+ * - ArcGIS FeatureServer: Street Use Permits (SDOT)
  */
 class DumpsterRepository {
 
     companion object {
-        // Default radius filter in miles (expanded for better coverage)
-        const val DEFAULT_RADIUS_MILES = 10.0
+        // Default radius filter in miles
+        const val DEFAULT_RADIUS_MILES = 5.0
         
         // Seattle default location (Ballard/98117) as fallback
         const val SEATTLE_DEFAULT_LAT = 47.6882
@@ -30,10 +33,6 @@ class DumpsterRepository {
 
     private val api = NetworkClient.socrataApi
     private val arcGisApi = NetworkClient.arcGisApi
-    
-    // Date formatters for converting ISO dates to short format
-    private val isoFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US)
-    private val shortFormat = SimpleDateFormat("M/d/yy", Locale.US)
 
     /**
      * Fetch all dumpster locations from both data sources.
@@ -88,7 +87,16 @@ class DumpsterRepository {
 
     private suspend fun fetchBuildingPermits(): List<DumpsterLocation> {
         return try {
-            api.getBuildingPermits()
+            // Filter to permits issued within the last 3 years
+            val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val threeYearsAgo = java.util.Calendar.getInstance().apply {
+                add(java.util.Calendar.YEAR, -3)
+            }.time
+            val threeYearsAgoStr = dateFormat.format(threeYearsAgo)
+            
+            val whereClause = "permittypemapped IN ('Building', 'Demolition') AND statuscurrent LIKE '%Issued%' AND issueddate >= '$threeYearsAgoStr'"
+            
+            api.getBuildingPermits(whereClause)
                 .mapNotNull { permit ->
                     val lat = permit.latitude?.toDoubleOrNull()
                     val lng = permit.longitude?.toDoubleOrNull()
@@ -115,17 +123,25 @@ class DumpsterRepository {
         try {
             // Fetch both residential and commercial dumpsters in parallel from ArcGIS
             // USE_CODE 31B = "Stand dumpster in right-of-way"
-            // Search description for additional dumpster/container permits
+            // Include both 'Issued' and 'Applied' permits (active and pending)
+            // Filter by end date to permits within last 3 years (local filter hides expired)
+            // ArcGIS requires TIMESTAMP format for date comparisons
+            val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+            val threeYearsAgo = java.util.Calendar.getInstance().apply {
+                add(java.util.Calendar.YEAR, -3)
+            }.time
+            val threeYearsAgoStr = dateFormat.format(threeYearsAgo)
+            
             val dumpsterDeferred = async { 
                 arcGisApi.queryPermits(
-                    where = "USE_CODE = '31B' AND PERMIT_STATUS = 'Issued'"
+                    where = "USE_CODE = '31B' AND (PERMIT_STATUS = 'Issued' OR PERMIT_STATUS = 'Applied') AND USE_END_DATE > TIMESTAMP '$threeYearsAgoStr'"
                 ).features.map { feature -> feature to DumpsterType.STREET_USE_RESIDENTIAL }
             }
             
             // Also search for container-related permits via description
             val containerDeferred = async { 
                 arcGisApi.queryPermits(
-                    where = "(USE_DESCRIPTION LIKE '%dumpster%' OR USE_DESCRIPTION LIKE '%container%') AND PERMIT_STATUS = 'Issued'"
+                    where = "(USE_DESCRIPTION LIKE '%dumpster%' OR USE_DESCRIPTION LIKE '%container%') AND (PERMIT_STATUS = 'Issued' OR PERMIT_STATUS = 'Applied') AND USE_END_DATE > TIMESTAMP '$threeYearsAgoStr'"
                 ).features.map { feature -> feature to DumpsterType.STREET_USE_COMMERCIAL }
             }
             
@@ -191,8 +207,9 @@ class DumpsterRepository {
     }
 
     /**
-     * Check if a permit has expired by comparing endDate to current date,
-     * or if a building permit was issued more than 3 years ago (virtual expiry).
+     * Check if a permit has expired by comparing endDate to current date.
+     * For building permits without an end date, check if issued more than 3 years ago.
+     * Note: The 3-year filter is also applied at the API level, so this is a local refinement.
      */
     fun isExpired(location: DumpsterLocation): Boolean {
         val dateFormat = SimpleDateFormat("M/d/yy", Locale.US)
@@ -205,13 +222,15 @@ class DumpsterRepository {
                 if (date?.before(currentDate) == true) {
                     return true
                 }
+                // If we have a valid end date that's in the future, not expired
+                return false
             } catch (e: Exception) {
-                // Ignore parse errors
+                // Ignore parse errors, fall through to startDate check
             }
         }
         
-        // Virtual expiry: Only apply to building permits
-        // Check if issued more than 3 years ago
+        // For permits without end date (mainly building permits), 
+        // check if issued more than 3 years ago
         if (location.type == DumpsterType.BUILDING_PERMIT) {
             location.startDate?.let { startDateStr ->
                 try {

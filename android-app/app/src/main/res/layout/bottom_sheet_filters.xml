@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="16dp"
+    android:background="@android:color/white">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Map Options"
+        android:textStyle="bold"
+        android:textSize="16sp"
+        android:layout_marginBottom="12dp"/>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Search Radius"
+        android:textStyle="bold"
+        android:textSize="12sp"
+        android:layout_marginBottom="4dp"/>
+
+    <RadioGroup
+        android:id="@+id/radio_radius"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginBottom="12dp">
+
+        <RadioButton
+            android:id="@+id/radio_5mi"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="5 miles"
+            android:textSize="14sp"
+            android:checked="true"/>
+
+        <RadioButton
+            android:id="@+id/radio_10mi"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="10 miles"
+            android:textSize="14sp"/>
+
+        <RadioButton
+            android:id="@+id/radio_20mi"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="20 miles"
+            android:textSize="14sp"/>
+    </RadioGroup>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="12dp"
+        android:background="#E0E0E0"/>
+
+    <CheckBox
+        android:id="@+id/check_hide_expired"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Hide expired permits"
+        android:textSize="14sp"
+        android:checked="true"/>
+
+</LinearLayout>

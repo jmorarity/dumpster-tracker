@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
+import android.widget.CheckBox
+import android.widget.RadioGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -311,7 +313,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        viewModel.dumpsterLocations.observe(this) { locations ->
+        viewModel.dumpsterLocations.observe(this) { _ ->
             applyFilters()
         }
 
@@ -349,18 +351,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         
-        // Radius selection listener
-        binding.radioRadius.setOnCheckedChangeListener { _, checkedId ->
-            val radius = when (checkedId) {
-                R.id.radio_2mi -> 2.0
-                R.id.radio_5mi -> 5.0
-                R.id.radio_15mi -> 15.0
-                else -> 10.0
-            }
-            viewModel.loadDumpsterLocations(radius)
-        }
-        
-        // Checkbox filtering logic
+        // Checkbox filtering logic for legend
         val filterListener = View.OnClickListener {
             applyFilters()
         }
@@ -368,18 +359,65 @@ class MainActivity : AppCompatActivity() {
         binding.checkBuilding.setOnClickListener(filterListener)
         binding.checkResidential.setOnClickListener(filterListener)
         binding.checkCommercial.setOnClickListener(filterListener)
-        binding.checkHideExpired.setOnClickListener(filterListener)
+        
+        // Bottom sheet filter button
+        binding.fabFilters.setOnClickListener {
+            showFilterBottomSheet()
+        }
     }
+
+    private var hideExpiredPermits: Boolean = true
+    private var currentRadiusMiles: Double = 5.0
 
     private fun applyFilters() {
         viewModel.dumpsterLocations.value?.let { locations ->
             val showBuilding = binding.checkBuilding.isChecked
             val showResidential = binding.checkResidential.isChecked
             val showCommercial = binding.checkCommercial.isChecked
-            val hideExpired = binding.checkHideExpired.isChecked
             
-            filterAndUpdateMap(locations, showBuilding, showResidential, showCommercial, hideExpired)
+            filterAndUpdateMap(locations, showBuilding, showResidential, showCommercial, hideExpiredPermits)
         }
+    }
+
+    private fun showFilterBottomSheet() {
+        val bottomSheetDialog = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val bottomSheetView = layoutInflater.inflate(R.layout.bottom_sheet_filters, null)
+        bottomSheetDialog.setContentView(bottomSheetView)
+        
+        val radioRadius = bottomSheetView.findViewById<RadioGroup>(R.id.radio_radius)
+        val checkHideExpired = bottomSheetView.findViewById<CheckBox>(R.id.check_hide_expired)
+        
+        // Set current values
+        checkHideExpired.isChecked = hideExpiredPermits
+        
+        // Set the correct radio button based on current radius
+        when (currentRadiusMiles) {
+            5.0 -> radioRadius.check(R.id.radio_5mi)
+            10.0 -> radioRadius.check(R.id.radio_10mi)
+            20.0 -> radioRadius.check(R.id.radio_20mi)
+            else -> radioRadius.check(R.id.radio_5mi)
+        }
+        
+        // Handle radius change
+        radioRadius.setOnCheckedChangeListener { _, checkedId ->
+            val radius = when (checkedId) {
+                R.id.radio_5mi -> 5.0
+                R.id.radio_10mi -> 10.0
+                R.id.radio_20mi -> 20.0
+                else -> 5.0
+            }
+            currentRadiusMiles = radius
+            viewModel.loadDumpsterLocations(radius)
+            bottomSheetDialog.dismiss()
+        }
+        
+        // Handle expired checkbox
+        checkHideExpired.setOnCheckedChangeListener { _, isChecked ->
+            hideExpiredPermits = isChecked
+            applyFilters()
+        }
+        
+        bottomSheetDialog.show()
     }
 
     private fun filterAndUpdateMap(
@@ -387,7 +425,7 @@ class MainActivity : AppCompatActivity() {
         showBuilding: Boolean,
         showResidential: Boolean,
         showCommercial: Boolean,
-        hideExpired: Boolean = false
+        hideExpired: Boolean = true
     ) {
         val repository = com.dumpstertracker.app.data.repository.DumpsterRepository()
         
@@ -397,7 +435,6 @@ class MainActivity : AppCompatActivity() {
                 DumpsterType.BUILDING_PERMIT -> showBuilding
                 DumpsterType.STREET_USE_RESIDENTIAL -> showResidential
                 DumpsterType.STREET_USE_COMMERCIAL -> showCommercial
-                else -> true
             }
             
             // Expiration filter
@@ -466,7 +503,6 @@ class MainActivity : AppCompatActivity() {
                         DumpsterType.BUILDING_PERMIT -> "building_permit"
                         DumpsterType.STREET_USE_RESIDENTIAL -> "street_use_residential"
                         DumpsterType.STREET_USE_COMMERCIAL -> "street_use_commercial"
-                        else -> "unknown"
                     })
                     location.address?.let { addStringProperty("address", it) }
                     location.description?.let { addStringProperty("description", it) }

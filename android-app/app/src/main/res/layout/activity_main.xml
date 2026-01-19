@@ -32,115 +32,54 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="12dp">
+            android:padding="8dp">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Filter Map Layers"
+                android:text="Map Layers"
                 android:textStyle="bold"
-                android:textSize="12sp"
-                android:layout_marginBottom="4dp"/>
+                android:textSize="11sp"
+                android:layout_marginBottom="2dp"/>
 
             <CheckBox
                 android:id="@+id/check_building"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Building Permits (Orange)"
-                android:textSize="11sp"
+                android:text="Building Permits"
+                android:textSize="10sp"
                 android:checked="true"
                 android:minHeight="0dp"
                 android:minWidth="0dp"
+                android:paddingTop="0dp"
+                android:paddingBottom="0dp"
                 android:buttonTint="#FF6D00"/>
 
             <CheckBox
                 android:id="@+id/check_residential"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Residential Dumpsters (Blue)"
-                android:textSize="11sp"
+                android:text="Residential Dumpsters"
+                android:textSize="10sp"
                 android:checked="true"
                 android:minHeight="0dp"
                 android:minWidth="0dp"
+                android:paddingTop="0dp"
+                android:paddingBottom="0dp"
                 android:buttonTint="#51bbd6"/>
 
             <CheckBox
                 android:id="@+id/check_commercial"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Commercial Dumpsters (Green)"
-                android:textSize="11sp"
+                android:text="Commercial Dumpsters"
+                android:textSize="10sp"
                 android:checked="true"
                 android:minHeight="0dp"
                 android:minWidth="0dp"
+                android:paddingTop="0dp"
+                android:paddingBottom="0dp"
                 android:buttonTint="#4CAF50"/>
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="8dp"
-                android:background="#E0E0E0"/>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Search Radius"
-                android:textStyle="bold"
-                android:textSize="12sp"
-                android:layout_marginBottom="4dp"/>
-
-            <RadioGroup
-                android:id="@+id/radio_radius"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
-
-                <RadioButton
-                    android:id="@+id/radio_2mi"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="2 miles"
-                    android:textSize="11sp"
-                    android:minHeight="0dp"
-                    android:minWidth="0dp"/>
-
-                <RadioButton
-                    android:id="@+id/radio_5mi"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="5 miles"
-                    android:textSize="11sp"
-                    android:minHeight="0dp"
-                    android:minWidth="0dp"/>
-
-                <RadioButton
-                    android:id="@+id/radio_15mi"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="15 miles"
-                    android:textSize="11sp"
-                    android:checked="true"
-                    android:minHeight="0dp"
-                    android:minWidth="0dp"/>
-            </RadioGroup>
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="8dp"
-                android:background="#E0E0E0"/>
-
-            <CheckBox
-                android:id="@+id/check_hide_expired"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Hide expired permits"
-                android:textSize="11sp"
-                android:checked="false"
-                android:minHeight="0dp"
-                android:minWidth="0dp"/>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
@@ -190,5 +129,18 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:fabSize="normal" />
+
+    <!-- Filter options button at bottom -->
+    <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+        android:id="@+id/fab_filters"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_margin="16dp"
+        android:text="Options"
+        android:textColor="#1A237E"
+        app:icon="@android:drawable/ic_menu_preferences"
+        app:iconTint="#1A237E"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>
