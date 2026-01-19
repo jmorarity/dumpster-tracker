@@ -17,10 +17,13 @@ import com.dumpstertracker.app.R
 import com.dumpstertracker.app.data.model.DumpsterLocation
 import com.dumpstertracker.app.data.model.DumpsterType
 import com.dumpstertracker.app.databinding.ActivityMainBinding
+import android.os.Looper
 import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
-import com.google.android.gms.tasks.CancellationTokenSource
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -59,16 +62,21 @@ class MainActivity : AppCompatActivity() {
     private lateinit var mapView: MapView
     private var mapLibreMap: MapLibreMap? = null
     private lateinit var fusedLocationClient: FusedLocationProviderClient
+    private var locationCallback: LocationCallback? = null
+    private val locationRequest: LocationRequest = LocationRequest.Builder(
+        Priority.PRIORITY_BALANCED_POWER_ACCURACY,
+        10_000L
+    ).setMinUpdateIntervalMillis(5_000L).build()
 
     private val locationPermissionRequest = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
         when {
             permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true -> {
-                getCurrentLocation()
+                startLocationUpdates()
             }
             permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true -> {
-                getCurrentLocation()
+                startLocationUpdates()
             }
             else -> {
                 Toast.makeText(this, "Using default Seattle location", Toast.LENGTH_SHORT).show()
@@ -146,7 +154,7 @@ class MainActivity : AppCompatActivity() {
 
                 // Request location permission or use default
                 if (hasLocationPermission()) {
-                    getCurrentLocation()
+                    startLocationUpdates()
                 } else {
                     requestLocationPermission()
                 }
@@ -367,8 +375,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupClickListeners() {
         binding.fabRecenter.setOnClickListener {
-            if (hasLocationPermission()) {
-                getCurrentLocation()
+            val current = viewModel.currentLocation.value
+            if (current != null) {
+                mapLibreMap?.animateCamera(
+                    CameraUpdateFactory.newCameraPosition(
+                        CameraPosition.Builder()
+                            .target(LatLng(current.latitude, current.longitude))
+                            .zoom(DEFAULT_ZOOM)
+                            .build()
+                    )
+                )
+            } else if (hasLocationPermission()) {
+                startLocationUpdates()
             } else {
                 requestLocationPermission()
             }
@@ -457,8 +475,6 @@ class MainActivity : AppCompatActivity() {
         showCommercial: Boolean,
         hideExpired: Boolean = true
     ) {
-        val repository = com.dumpstertracker.app.data.repository.DumpsterRepository()
-        
         val filtered = locations.filter { location ->
             // Type filter
             val typeMatch = when (location.type) {
@@ -469,7 +485,7 @@ class MainActivity : AppCompatActivity() {
             
             // Expiration filter
             val expirationMatch = if (hideExpired) {
-                !repository.isExpired(location)
+                !com.dumpstertracker.app.data.repository.DumpsterRepository.isExpired(location)
             } else {
                 true
             }
@@ -498,29 +514,28 @@ class MainActivity : AppCompatActivity() {
     }
 
     @SuppressLint("MissingPermission")
-    private fun getCurrentLocation() {
-        val cancellationToken = CancellationTokenSource()
-        
-        fusedLocationClient.getCurrentLocation(
-            Priority.PRIORITY_HIGH_ACCURACY,
-            cancellationToken.token
-        ).addOnSuccessListener { location ->
-            if (location != null) {
-                viewModel.updateLocation(location.latitude, location.longitude)
-                updateUserLocationMarker(location.latitude, location.longitude)
-            } else {
-                fusedLocationClient.lastLocation.addOnSuccessListener { lastLocation ->
-                    if (lastLocation != null) {
-                        viewModel.updateLocation(lastLocation.latitude, lastLocation.longitude)
-                        updateUserLocationMarker(lastLocation.latitude, lastLocation.longitude)
-                    } else {
-                        viewModel.useDefaultLocation()
-                    }
+    private fun startLocationUpdates() {
+        if (!hasLocationPermission()) return
+
+        if (locationCallback == null) {
+            locationCallback = object : LocationCallback() {
+                override fun onLocationResult(result: LocationResult) {
+                    val location = result.lastLocation ?: return
+                    viewModel.updateLocation(location.latitude, location.longitude)
+                    updateUserLocationMarker(location.latitude, location.longitude)
                 }
             }
-        }.addOnFailureListener {
-            viewModel.useDefaultLocation()
         }
+
+        fusedLocationClient.requestLocationUpdates(
+            locationRequest,
+            locationCallback!!,
+            Looper.getMainLooper()
+        )
+    }
+
+    private fun stopLocationUpdates() {
+        locationCallback?.let { fusedLocationClient.removeLocationUpdates(it) }
     }
 
     private fun updateMapMarkers(locations: List<DumpsterLocation>) {
@@ -557,7 +572,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showAboutDialog() {
-        val version = getString(R.string.app_version)
+        val version = resolveAppVersion()
         val aboutMessage = getString(R.string.about_message, version)
         
         androidx.appcompat.app.AlertDialog.Builder(this)
@@ -565,6 +580,15 @@ class MainActivity : AppCompatActivity() {
             .setMessage(aboutMessage)
             .setPositiveButton("Close", null)
             .show()
+    }
+
+    private fun resolveAppVersion(): String {
+        return try {
+            val pkgInfo = packageManager.getPackageInfo(packageName, 0)
+            pkgInfo.versionName ?: "unknown"
+        } catch (_: Exception) {
+            "unknown"
+        }
     }
 
     private fun updateUserLocationMarker(latitude: Double, longitude: Double) {
@@ -587,11 +611,15 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         mapView.onResume()
+        if (hasLocationPermission()) {
+            startLocationUpdates()
+        }
     }
 
     override fun onPause() {
         super.onPause()
         mapView.onPause()
+        stopLocationUpdates()
     }
 
     override fun onStop() {

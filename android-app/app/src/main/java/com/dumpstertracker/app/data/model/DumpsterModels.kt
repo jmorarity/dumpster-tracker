@@ -7,6 +7,7 @@ import com.squareup.moshi.JsonClass
  * Represents a dumpster location from either Building Permits or Street Use datasets.
  */
 data class DumpsterLocation(
+    val id: String,
     val latitude: Double,
     val longitude: Double,
     val type: DumpsterType,

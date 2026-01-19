@@ -15,7 +15,6 @@
     <string name="recenter_description">Recenter on my location</string>
     
     <!-- About -->
-    <string name="app_version">1.0</string>
     <string name="about_title">About Dumpster Tracker</string>
     <string name="about_message">Dumpster Tracker v%s\n\nFind available dumpsters and storage containers in Seattle.\n\nData sources:\n• Building Permits\n• Street Use Permits\n\nLocation based search with clustering for easy navigation.</string>
 </resources>

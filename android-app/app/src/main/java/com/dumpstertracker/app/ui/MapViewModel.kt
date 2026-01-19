@@ -1,21 +1,26 @@
 package com.dumpstertracker.app.ui
 
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dumpstertracker.app.data.model.DumpsterLocation
 import com.dumpstertracker.app.data.repository.DumpsterRepository
-import org.maplibre.android.geometry.LatLng
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import org.maplibre.android.geometry.LatLng
 
 /**
  * ViewModel for the main map screen.
  * Manages location state, data fetching, and UI state.
  */
-class MapViewModel : ViewModel() {
+class MapViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val repository = DumpsterRepository()
+    private val repository = DumpsterRepository(application.applicationContext)
+    private var observeJob: Job? = null
+    private var currentRadiusMiles: Double = DumpsterRepository.DEFAULT_RADIUS_MILES
 
     // Current user location (or default)
     private val _currentLocation = MutableLiveData<LatLng>()
@@ -39,6 +44,7 @@ class MapViewModel : ViewModel() {
             DumpsterRepository.SEATTLE_DEFAULT_LAT,
             DumpsterRepository.SEATTLE_DEFAULT_LNG
         )
+        loadDumpsterLocations()
     }
 
     /**
@@ -46,7 +52,7 @@ class MapViewModel : ViewModel() {
      */
     fun updateLocation(lat: Double, lng: Double) {
         _currentLocation.value = LatLng(lat, lng)
-        loadDumpsterLocations()
+        startObservingDumpsters()
     }
 
     /**
@@ -57,35 +63,42 @@ class MapViewModel : ViewModel() {
             DumpsterRepository.SEATTLE_DEFAULT_LAT,
             DumpsterRepository.SEATTLE_DEFAULT_LNG
         )
-        loadDumpsterLocations()
+        startObservingDumpsters()
     }
 
     /**
      * Load dumpster locations centered on current location.
      */
     fun loadDumpsterLocations(radiusMiles: Double = DumpsterRepository.DEFAULT_RADIUS_MILES) {
+        currentRadiusMiles = radiusMiles
+        startObservingDumpsters()
+        refreshDumpsters()
+    }
+
+    private fun startObservingDumpsters() {
         val center = _currentLocation.value ?: return
-
-        _uiState.value = UiState.Loading
-
-        viewModelScope.launch {
-            val result = repository.getDumpsterLocations(
+        observeJob?.cancel()
+        observeJob = viewModelScope.launch {
+            repository.observeDumpsters(
                 centerLat = center.latitude,
                 centerLng = center.longitude,
-                radiusMiles = radiusMiles
-            )
+                radiusMiles = currentRadiusMiles
+            ).collectLatest { locations ->
+                _dumpsterLocations.value = locations
+                _uiState.value = UiState.Success(locations.size)
+                _errorMessage.value = null
+            }
+        }
+    }
 
-            result.fold(
-                onSuccess = { locations ->
-                    _dumpsterLocations.value = locations
-                    _uiState.value = UiState.Success(locations.size)
-                    _errorMessage.value = null
-                },
-                onFailure = { error ->
-                    _uiState.value = UiState.Error(error.message ?: "Unknown error")
-                    _errorMessage.value = error.message
-                }
-            )
+    private fun refreshDumpsters() {
+        _uiState.value = UiState.Loading
+        viewModelScope.launch {
+            val result = repository.refreshDumpsters()
+            result.exceptionOrNull()?.let { error ->
+                _uiState.value = UiState.Error(error.message ?: "Unknown error")
+                _errorMessage.value = error.message
+            }
         }
     }
 

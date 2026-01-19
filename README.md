@@ -45,11 +45,12 @@ MapTiler (free tier available) or self-hosting tiles.
 
 See [python-mock/README.md](python-mock/README.md) for the original prototype.
 
-## TODO / Future Improvements
+## Changelog
 
-- [ ] Add Socrata app token for higher rate limits
-- [ ] Implement schema validation (dynamic field name mapping)
-- [ ] Add offline caching for locations
-- [ ] User-configurable radius filter
-- [ ] Search/filter by permit type
-- [ ] Detailed permit info on marker tap
+### 1.0 (2026-01-18)
+- Initial Release
+
+### 1.1 (2026-01-19)
+- Added Room-based cache + OkHttp disk cache so the map loads instantly from cached data and refreshes silently in the background.
+- Improved ArcGIS pin placement by computing polyline centroids with Geocoder fallback when geometry is missing.
+- Switched to foreground-only 10 s location updates and separated recenter button behavior so the map follows the last-known GPS point.
