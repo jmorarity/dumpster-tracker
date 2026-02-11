@@ -1,63 +1,99 @@
 # Dumpster Tracker
 
-A municipal spatial analysis tool for tracking dumpster deployments in Seattle, with both a Python prototype and an Android mobile app.
+A free, open-source Android app for finding dumpsters and storage containers near active construction sites in Seattle. Built with Kotlin, MapLibre GL, and Material Design 3.
+
+## Screenshots
+
+_Coming soon_
+
+## Features
+
+- **Full-screen map** with pan, zoom, and clustered markers (MapLibre GL + OpenStreetMap tiles — no API key required)
+- **Three marker types**:
+  - 🟠 **Amber** — Building / demolition permits
+  - 🟢 **Teal** — Residential street use dumpsters
+  - 🔵 **Indigo** — Commercial / construction street use dumpsters
+- **GPS location** with blue dot and one-tap recenter
+- **Offline-first** — Room-based cache loads instantly; background refresh keeps data current
+- **Configurable** — filter by layer, search radius (5 / 10 / 20 mi), and hide expired permits
+- **Material Design 3** with full light and dark theme support
+- **Edge-to-edge** layout with proper system bar insets
+- **No accounts, no ads, no tracking** — see [Privacy Policy](PRIVACY_POLICY.md)
 
 ## Project Structure
 
 ```
 dumpster-tracker/
-├── android-app/          # Android mobile application (Kotlin/Gradle)
-│   └── app/              # Main app module
-└── python-mock/          # Original Python prototype
-    ├── tracker.py        # Map generation script
-    └── pyproject.toml    # Poetry dependencies
+├── android-app/           # Android mobile app (Kotlin / Gradle)
+│   └── app/               # Main app module
+├── python-mock/           # Original Python prototype
+│   ├── tracker.py         # Map generation script
+│   └── pyproject.toml     # Poetry dependencies
+├── PRIVACY_POLICY.md      # Privacy policy (Play Store / COPPA)
+└── README.md
 ```
 
-## Android App
-
-The Android app displays a MapLibre map (open-source, no API key required) centered on your GPS location with clustered markers showing:
-- **Orange markers**: Building/demolition permits (inferred dumpster locations)
-- **Blue markers**: Street use permits for containers/dumpsters
+## Getting Started
 
 ### Requirements
-- Android Studio (latest)
+
+- Android Studio (latest stable)
 - Android SDK 35 (compileSdk)
 - Minimum Android 11 (API 30)
-- No API key required (uses OpenStreetMap tiles)
+- No API key required
 
-### Setup
+### Build & Run
 
-1. Open `android-app/` folder in Android Studio
+1. Open the `android-app/` folder in Android Studio
 2. Sync Gradle dependencies
-3. Build and run on device/emulator
+3. Build and run on a device or emulator
 
-**Note:** The app uses public OpenStreetMap tile servers for hobby/personal use.
-For production apps with higher traffic, consider using a tile provider like
-MapTiler (free tier available) or self-hosting tiles.
+> **Note:** The app uses public OpenStreetMap tile servers suitable for hobby / personal use.
+> For production apps with higher traffic, consider a tile provider like MapTiler or self-hosting tiles.
 
-### Data Sources
+## Data Sources
 
-- Seattle Open Data Portal (`data.seattle.gov`)
-  - Building Permits: Dataset `76t5-zqzr` (via Socrata API)
-- SDOT Street Use Permits (via ArcGIS FeatureServer)
-  - Layer 2: Use Impacts (polyline geometry, USE_CODE, descriptions)
-  - Layer 0: Permit Points (point geometry for accurate pin locations)
+| Source | Dataset | What it provides |
+|--------|---------|------------------|
+| [Seattle Open Data](https://data.seattle.gov) | Building Permits `76t5-zqzr` (Socrata API) | Building & demolition permits with lat/lng |
+| [SDOT ArcGIS FeatureServer](https://gismaps.kingcounty.gov) | Layer 2 — Use Impacts | Street use permit polylines, USE_CODE, descriptions |
+| [SDOT ArcGIS FeatureServer](https://gismaps.kingcounty.gov) | Layer 0 — Permit Points | Accurate point geometry for pin placement |
 
-## Python Mock
+## Privacy
 
-See [python-mock/README.md](python-mock/README.md) for the original prototype.
+Dumpster Tracker does not collect, store, or share any personal information. Location is processed entirely on-device and is never transmitted. No analytics, advertising, or tracking technologies are used.
+
+Full policy: **[PRIVACY_POLICY.md](PRIVACY_POLICY.md)**
+
+Contact: splittheaardvark@proton.me
+
+## Python Prototype
+
+See [python-mock/README.md](python-mock/README.md) for the original Python map-generation prototype.
 
 ## Changelog
 
-### 1.0 (2026-01-18)
-- Initial Release
+### 2.0 (2026-02-10)
+- **Material Design 3 overhaul** — green-seed M3 color scheme, semantic marker palette (amber / teal / indigo), custom shape appearances, MapCard and BottomSheet styles.
+- **Light and dark theme support** via `Theme.Material3.DayNight.NoActionBar` with full `values-night` color and theme overrides.
+- **Consolidated Options bottom sheet** — layer toggles, search radius chips, expired-permit switch, and About row all in one place; removed always-visible legend card that overlapped the status bar.
+- **Edge-to-edge layout** with `ViewCompat` system bar insets so UI elements never overlap the status bar, navigation bar, or gesture area.
+- **Fixed map snap-back** — GPS updates now silently move the blue dot without resetting camera position or zoom; only the first fix auto-centers.
+- **Privacy policy** added for Google Play Store compliance (COPPA-compliant, no data collection).
+- **Status card auto-hides** after data loads instead of leaving a persistent empty card on screen.
+- Android Studio lint warnings resolved (redundant qualifiers, KTX `toUri()`, `@SuppressLint`).
+
 ### 1.2 (2026-02-10)
 - Fixed record truncation: paginated Socrata and ArcGIS queries now fetch all records instead of silently capping at 1,000.
 - Added USE_CODE='31' (construction/commercial) alongside '31B' (residential), capturing ~14,500 additional dumpster permits.
 - Accurate pin placement via ArcGIS Layer 0 POINT geometry cross-reference (replaces polyline centroid, ~130 m improvement).
 - Fixed USE_CODE classification so commercial (31) and residential (31B) dumpsters render with correct legend colors.
 - Removed unused eyde-ia6x dataset references and dead model classes.
+
 ### 1.1 (2026-01-19)
 - Added Room-based cache + OkHttp disk cache so the map loads instantly from cached data and refreshes silently in the background.
 - Improved ArcGIS pin placement by computing polyline centroids with Geocoder fallback when geometry is missing.
-- Switched to foreground-only 10 s location updates and separated recenter button behavior so the map follows the last-known GPS point.
+- Switched to foreground-only 10 s location updates and separated recenter button behavior so the map follows the last-known GPS point.
+
+### 1.0 (2026-01-18)
+- Initial release.
