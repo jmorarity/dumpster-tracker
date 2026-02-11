@@ -35,6 +35,15 @@ class DumpsterRepository(private val context: Context) {
 
         private const val METERS_PER_MILE = 1609.34
 
+        /** Page size for Socrata API requests. */
+        private const val SOCRATA_PAGE_SIZE = 2000
+
+        /** Page size for ArcGIS API requests (server max is 2000). */
+        private const val ARCGIS_PAGE_SIZE = 2000
+
+        /** Safety cap to prevent infinite pagination loops. */
+        private const val MAX_PAGES = 50
+
         fun isExpired(location: DumpsterLocation): Boolean {
             val dateFormat = SimpleDateFormat("M/d/yy", Locale.US)
             val currentDate = Date()
@@ -148,8 +157,17 @@ class DumpsterRepository(private val context: Context) {
 
             val whereClause = "permittypemapped IN ('Building', 'Demolition') AND statuscurrent LIKE '%Issued%' AND issueddate >= '$threeYearsAgoStr'"
 
-            api.getBuildingPermits(whereClause)
-                .mapNotNull { permit ->
+            val allPermits = mutableListOf<DumpsterLocation>()
+            var offset = 0
+
+            for (page in 1..MAX_PAGES) {
+                val batch = api.getBuildingPermits(
+                    whereClause = whereClause,
+                    limit = SOCRATA_PAGE_SIZE,
+                    offset = offset
+                )
+
+                allPermits += batch.mapNotNull { permit ->
                     val lat = permit.latitude?.toDoubleOrNull()
                     val lng = permit.longitude?.toDoubleOrNull()
                     if (lat != null && lng != null) {
@@ -170,6 +188,13 @@ class DumpsterRepository(private val context: Context) {
                         )
                     } else null
                 }
+
+                if (batch.size < SOCRATA_PAGE_SIZE) break
+                offset += SOCRATA_PAGE_SIZE
+            }
+
+            android.util.Log.d("DumpsterRepo", "Socrata: fetched ${allPermits.size} building permits (${(offset / SOCRATA_PAGE_SIZE) + 1} page(s))")
+            allPermits
         } catch (_: Exception) {
             emptyList()
         }
@@ -184,15 +209,15 @@ class DumpsterRepository(private val context: Context) {
             val threeYearsAgoStr = dateFormat.format(threeYearsAgo)
 
             val dumpsterDeferred = async {
-                arcGisApi.queryPermits(
+                fetchAllArcGisPages(
                     where = "USE_CODE = '31B' AND (PERMIT_STATUS = 'Issued' OR PERMIT_STATUS = 'Applied') AND USE_END_DATE > TIMESTAMP '$threeYearsAgoStr'"
-                ).features.map { feature -> feature to DumpsterType.STREET_USE_RESIDENTIAL }
+                ).map { feature -> feature to DumpsterType.STREET_USE_RESIDENTIAL }
             }
 
             val containerDeferred = async {
-                arcGisApi.queryPermits(
+                fetchAllArcGisPages(
                     where = "(USE_DESCRIPTION LIKE '%dumpster%' OR USE_DESCRIPTION LIKE '%container%') AND (PERMIT_STATUS = 'Issued' OR PERMIT_STATUS = 'Applied') AND USE_END_DATE > TIMESTAMP '$threeYearsAgoStr'"
-                ).features.map { feature -> feature to DumpsterType.STREET_USE_COMMERCIAL }
+                ).map { feature -> feature to DumpsterType.STREET_USE_COMMERCIAL }
             }
 
             val dumpsters = dumpsterDeferred.await()
@@ -236,6 +261,29 @@ class DumpsterRepository(private val context: Context) {
             android.util.Log.e("DumpsterRepo", "Error fetching from ArcGIS", e)
             emptyList()
         }
+    }
+
+    /**
+     * Fetch all pages from an ArcGIS query using resultOffset pagination.
+     */
+    private suspend fun fetchAllArcGisPages(where: String): List<com.dumpstertracker.app.data.model.ArcGisFeature> {
+        val allFeatures = mutableListOf<com.dumpstertracker.app.data.model.ArcGisFeature>()
+        var offset = 0
+
+        for (page in 1..MAX_PAGES) {
+            val response = arcGisApi.queryPermits(
+                where = where,
+                limit = ARCGIS_PAGE_SIZE,
+                offset = offset
+            )
+            allFeatures += response.features
+
+            if (response.features.size < ARCGIS_PAGE_SIZE) break
+            offset += ARCGIS_PAGE_SIZE
+        }
+
+        android.util.Log.d("DumpsterRepo", "ArcGIS: fetched ${allFeatures.size} features for query (${(offset / ARCGIS_PAGE_SIZE) + 1} page(s))")
+        return allFeatures
     }
 
     private fun isWithinRadius(

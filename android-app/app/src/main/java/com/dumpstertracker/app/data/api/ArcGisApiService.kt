@@ -21,6 +21,7 @@ interface ArcGisApiService {
         @Query("returnGeometry") returnGeometry: Boolean = true,
         @Query("outSR") outSR: String = "4326",
         @Query("f") format: String = "json",
-        @Query("resultRecordCount") limit: Int = 1000
+        @Query("resultRecordCount") limit: Int = 2000,
+        @Query("resultOffset") offset: Int = 0
     ): ArcGisResponse
 }

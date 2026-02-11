@@ -24,6 +24,8 @@ interface SocrataApiService {
     @GET("76t5-zqzr.json")
     suspend fun getBuildingPermits(
         @Query("\$where") whereClause: String,
-        @Query("\$limit") limit: Int = 1000
+        @Query("\$limit") limit: Int = 2000,
+        @Query("\$offset") offset: Int = 0,
+        @Query("\$order") order: String = "permitnum"
     ): List<BuildingPermitResponse>
 }
