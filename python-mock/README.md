@@ -23,5 +23,9 @@ Generates `validated_dumpster_map.html` with clustered markers:
 ## Data Sources
 
 - Seattle Open Data Portal (`data.seattle.gov`)
-- Building Permits: Dataset `76t5-zqzr`
-- Street Use Permits: Dataset `eyde-ia6x`
+  - Building Permits: Dataset `76t5-zqzr`
+- SDOT Street Use Permits via ArcGIS FeatureServer (Layer 0 + Layer 2)
+
+> **Note:** The Socrata dataset `eyde-ia6x` (Street Use Public Notices)
+> was evaluated but found to contain no dumpster-specific records.
+> Street use dumpster data is now sourced from the ArcGIS FeatureServer.

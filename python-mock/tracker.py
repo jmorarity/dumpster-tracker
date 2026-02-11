@@ -12,7 +12,6 @@ RADIUS_MILES = 2.0
 DOMAIN = "data.seattle.gov"
 
 # VERIFIED 2026 DATASET IDS
-STREET_USE_ID = "eyde-ia6x" 
 BUILDING_PERMITS_ID = "76t5-zqzr"
 
 client = Socrata(DOMAIN, None)
@@ -72,18 +71,21 @@ def fetch_data(dataset_id, mapping, where_clause):
 
 # Define what we need for each dataset
 b_reqs = ['permittypemapped', 'status', 'latitude', 'longitude']
-d_reqs = ['application_type', 'location']
 
 b_map = validate_schema(BUILDING_PERMITS_ID, b_reqs)
-d_map = validate_schema(STREET_USE_ID, d_reqs)
 
-if not b_map or not d_map:
+if not b_map:
     print("Schema validation failed. Script aborted.")
     sys.exit()
 
 # Fetch with mapped names
 df_b = fetch_data(BUILDING_PERMITS_ID, b_map, "permittypemapped IN ('Building', 'Demolition') AND status LIKE '%Issued%'")
-df_d = fetch_data(STREET_USE_ID, d_map, "application_type LIKE '%Container%' OR application_type LIKE '%Dumpster%'")
+
+# NOTE: Street use dumpster/container data is now served by the ArcGIS
+# FeatureServer (SDOT Street Use Permits, Layer 2 + Layer 0 point lookup).
+# The Socrata dataset eyde-ia6x was found to have no dumpster-specific records.
+# See test_data_sources.py for the full validation results.
+# The Android app fetches street use data via ArcGisApiService.kt.
 
 # Radius Filter
 def apply_radius(df):
@@ -91,7 +93,6 @@ def apply_radius(df):
     return df[df.apply(lambda r: geodesic(CENTER_98117, (r['lat'], r['lon'])).miles <= RADIUS_MILES, axis=1)]
 
 df_b_filtered = apply_radius(df_b)
-df_d_filtered = apply_radius(df_d)
 
 # --- VISUALIZATION ---
 m = folium.Map(location=CENTER_98117, zoom_start=14)
@@ -101,9 +102,7 @@ mc = MarkerCluster().add_to(m)
 for _, row in df_b_filtered.iterrows():
     folium.Marker([row['lat'], row['lon']], icon=folium.Icon(color='orange')).add_to(mc)
 
-# Markers for Street Use (Direct)
-for _, row in df_d_filtered.iterrows():
-    folium.Marker([row['lat'], row['lon']], icon=folium.Icon(color='blue', icon='trash')).add_to(mc)
+# NOTE: Street use markers omitted — data now comes from ArcGIS FeatureServer.
 
 m.save("validated_dumpster_map.html")
-print(f"Map generated with {len(df_b_filtered) + len(df_d_filtered)} verified points.")
+print(f"Map generated with {len(df_b_filtered)} building permit points.")

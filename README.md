@@ -38,8 +38,10 @@ MapTiler (free tier available) or self-hosting tiles.
 ### Data Sources
 
 - Seattle Open Data Portal (`data.seattle.gov`)
-- Building Permits: Dataset `76t5-zqzr`
-- Street Use Permits: Dataset `eyde-ia6x`
+  - Building Permits: Dataset `76t5-zqzr` (via Socrata API)
+- SDOT Street Use Permits (via ArcGIS FeatureServer)
+  - Layer 2: Use Impacts (polyline geometry, USE_CODE, descriptions)
+  - Layer 0: Permit Points (point geometry for accurate pin locations)
 
 ## Python Mock
 
