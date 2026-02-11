@@ -32,6 +32,7 @@
     <color name="md_theme_inverseSurface">#E2E3DE</color>
     <color name="md_theme_inverseOnSurface">#2E312E</color>
     <color name="md_theme_surfaceContainerLowest">#131613</color>
+    <color name="md_theme_surfaceContainerLow">#1A1D1A</color>
     <color name="md_theme_surfaceContainer">#1D201D</color>
     <color name="md_theme_surfaceContainerHigh">#282B27</color>
 
