@@ -7,7 +7,7 @@
     android:layout_height="match_parent"
     tools:context=".ui.MainActivity">
 
-    <!-- Full-screen MapLibre Map (open-source, no API key required) -->
+    <!-- Full-screen MapLibre Map -->
     <org.maplibre.android.maps.MapView
         android:id="@+id/map_view"
         android:layout_width="0dp"
@@ -17,14 +17,14 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <!-- Legend card showing marker types -->
+    <!-- ── Legend card (top-start) ──────────────────────────── -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/legend_card"
+        style="@style/Widget.DumpsterTracker.MapCard"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_margin="16dp"
-        app:cardCornerRadius="8dp"
-        app:cardElevation="4dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="12dp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
@@ -32,65 +32,66 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="8dp">
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="6dp">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Map Layers"
-                android:textStyle="bold"
-                android:textSize="11sp"
+                android:text="Layers"
+                android:textAppearance="?attr/textAppearanceLabelMedium"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:letterSpacing="0.06"
                 android:layout_marginBottom="2dp"/>
 
-            <CheckBox
+            <!-- Building Permits -->
+            <com.google.android.material.checkbox.MaterialCheckBox
                 android:id="@+id/check_building"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="40dp"
                 android:text="Building Permits"
-                android:textSize="10sp"
+                android:textAppearance="?attr/textAppearanceBodySmall"
                 android:checked="true"
-                android:minHeight="0dp"
                 android:minWidth="0dp"
-                android:paddingTop="0dp"
-                android:paddingBottom="0dp"
-                android:buttonTint="#FF6D00"/>
+                android:paddingStart="4dp"
+                app:buttonTint="@color/marker_building" />
 
-            <CheckBox
+            <!-- Residential Dumpsters -->
+            <com.google.android.material.checkbox.MaterialCheckBox
                 android:id="@+id/check_residential"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Residential Dumpsters"
-                android:textSize="10sp"
+                android:layout_height="40dp"
+                android:text="Residential"
+                android:textAppearance="?attr/textAppearanceBodySmall"
                 android:checked="true"
-                android:minHeight="0dp"
                 android:minWidth="0dp"
-                android:paddingTop="0dp"
-                android:paddingBottom="0dp"
-                android:buttonTint="#51bbd6"/>
+                android:paddingStart="4dp"
+                app:buttonTint="@color/marker_residential" />
 
-            <CheckBox
+            <!-- Commercial / Construction -->
+            <com.google.android.material.checkbox.MaterialCheckBox
                 android:id="@+id/check_commercial"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Commercial Dumpsters"
-                android:textSize="10sp"
+                android:layout_height="40dp"
+                android:text="Commercial"
+                android:textAppearance="?attr/textAppearanceBodySmall"
                 android:checked="true"
-                android:minHeight="0dp"
                 android:minWidth="0dp"
-                android:paddingTop="0dp"
-                android:paddingBottom="0dp"
-                android:buttonTint="#4CAF50"/>
+                android:paddingStart="4dp"
+                app:buttonTint="@color/marker_commercial" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- Status text (loading/count/error) -->
+    <!-- ── Status chip (top-end) ───────────────────────────── -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/status_card"
+        style="@style/Widget.DumpsterTracker.MapCard"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_margin="16dp"
-        app:cardCornerRadius="8dp"
-        app:cardElevation="4dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginTop="12dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
@@ -98,13 +99,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:padding="12dp"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="10dp"
             android:gravity="center_vertical">
 
             <ProgressBar
                 android:id="@+id/progress_bar"
-                android:layout_width="16dp"
-                android:layout_height="16dp"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
                 android:layout_marginEnd="8dp"
                 android:visibility="gone"
                 style="?android:attr/progressBarStyleSmall" />
@@ -113,34 +115,42 @@
                 android:id="@+id/status_text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textSize="12sp"
-                tools:text="Loading..." />
+                android:textAppearance="?attr/textAppearanceLabelSmall"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                tools:text="Loading…" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- Recenter FAB -->
+    <!-- ── Recenter FAB (bottom-end) ───────────────────────── -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/fab_recenter"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_margin="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="16dp"
         android:contentDescription="@string/recenter_description"
         android:src="@drawable/ic_my_location"
+        app:backgroundTint="?attr/colorPrimaryContainer"
+        app:tint="?attr/colorOnPrimaryContainer"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:fabSize="normal" />
+        app:fabSize="normal"
+        app:shapeAppearance="@style/ShapeAppearance.DumpsterTracker.Medium" />
 
-    <!-- Filter options button at bottom -->
-    <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+    <!-- ── Options FAB (bottom-start) ──────────────────────── -->
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/fab_filters"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_margin="16dp"
-        android:text="Options"
-        android:textColor="#1A237E"
-        app:icon="@android:drawable/ic_menu_preferences"
-        app:iconTint="#1A237E"
+        android:layout_marginStart="16dp"
+        android:layout_marginBottom="16dp"
+        android:contentDescription="Map options"
+        android:src="@drawable/ic_tune"
+        app:backgroundTint="?attr/colorSecondaryContainer"
+        app:tint="?attr/colorOnSecondaryContainer"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
+        app:layout_constraintStart_toStartOf="parent"
+        app:fabSize="normal"
+        app:shapeAppearance="@style/ShapeAppearance.DumpsterTracker.Medium" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

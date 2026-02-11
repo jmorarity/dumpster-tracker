@@ -6,8 +6,6 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
-import android.widget.CheckBox
-import android.widget.RadioGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -189,29 +187,37 @@ class MainActivity : AppCompatActivity() {
         val userLocationSource = GeoJsonSource(USER_LOCATION_SOURCE_ID)
         style.addSource(userLocationSource)
 
-        // USER LOCATION LAYER - Outer accuracy circle (light blue)
+        // Resolve marker colors from resources once
+        val colorBuilding = ContextCompat.getColor(this, R.color.marker_building)
+        val colorResidential = ContextCompat.getColor(this, R.color.marker_residential)
+        val colorCommercial = ContextCompat.getColor(this, R.color.marker_commercial)
+        val colorCluster = ContextCompat.getColor(this, R.color.marker_cluster)
+        val colorUserLocation = ContextCompat.getColor(this, R.color.user_location)
+        val colorUserGlow = ContextCompat.getColor(this, R.color.user_location_glow)
+
+        // USER LOCATION LAYER - Outer accuracy circle
         val userAccuracyLayer = CircleLayer(USER_ACCURACY_LAYER_ID, USER_LOCATION_SOURCE_ID)
         userAccuracyLayer.setProperties(
-            circleColor(Color.parseColor("#4DA6FF")),
+            circleColor(colorUserGlow),
             circleRadius(15f),
             circleOpacity(0.3f)
         )
         style.addLayer(userAccuracyLayer)
 
-        // USER LOCATION LAYER - Inner dot (bright blue)
+        // USER LOCATION LAYER - Inner dot
         val userLocationLayer = CircleLayer(USER_LOCATION_LAYER_ID, USER_LOCATION_SOURCE_ID)
         userLocationLayer.setProperties(
-            circleColor(Color.parseColor("#2196F3")),
+            circleColor(colorUserLocation),
             circleRadius(8f),
             circleStrokeWidth(2f),
             circleStrokeColor(Color.WHITE)
         )
         style.addLayer(userLocationLayer)
 
-        // LAYER 1: Cluster circles (Purple to distinguish from blue residential pins)
+        // LAYER 1: Cluster circles
         val clusterLayer = CircleLayer(CLUSTER_LAYER_ID, SOURCE_ID)
         clusterLayer.setProperties(
-            circleColor(Color.parseColor("#9C27B0")),
+            circleColor(colorCluster),
             circleRadius(20f),
             circleStrokeColor(Color.WHITE),
             circleStrokeWidth(2f)
@@ -242,9 +248,9 @@ class MainActivity : AppCompatActivity() {
             circleColor(
                 match(
                     get("type"),
-                    literal("building_permit"), color(Color.parseColor("#FF6D00")),       // Orange
-                    literal("street_use_residential"), color(Color.parseColor("#51bbd6")), // Blue
-                    literal("street_use_commercial"), color(Color.parseColor("#4CAF50")),  // Green
+                    literal("building_permit"), color(colorBuilding),
+                    literal("street_use_residential"), color(colorResidential),
+                    literal("street_use_commercial"), color(colorCommercial),
                     color(Color.GRAY) // Fallback
                 )
             ),
@@ -307,7 +313,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         
-        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle(address)
             .setMessage(message.toString())
             .setPositiveButton("Close", null)
@@ -424,47 +430,48 @@ class MainActivity : AppCompatActivity() {
         val bottomSheetDialog = com.google.android.material.bottomsheet.BottomSheetDialog(this)
         val bottomSheetView = layoutInflater.inflate(R.layout.bottom_sheet_filters, null)
         bottomSheetDialog.setContentView(bottomSheetView)
-        
-        val radioRadius = bottomSheetView.findViewById<RadioGroup>(R.id.radio_radius)
-        val checkHideExpired = bottomSheetView.findViewById<CheckBox>(R.id.check_hide_expired)
-        val btnAbout = bottomSheetView.findViewById<android.widget.Button>(R.id.btn_about)
-        
+
+        val chipGroupRadius = bottomSheetView.findViewById<com.google.android.material.chip.ChipGroup>(R.id.chip_group_radius)
+        val switchHideExpired = bottomSheetView.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.switch_hide_expired)
+        val rowAbout = bottomSheetView.findViewById<android.widget.LinearLayout>(R.id.row_about)
+
         // Set current values
-        checkHideExpired.isChecked = hideExpiredPermits
-        
-        // Set the correct radio button based on current radius
+        switchHideExpired.isChecked = hideExpiredPermits
+
+        // Pre-select the correct chip based on current radius
         when (currentRadiusMiles) {
-            5.0 -> radioRadius.check(R.id.radio_5mi)
-            10.0 -> radioRadius.check(R.id.radio_10mi)
-            20.0 -> radioRadius.check(R.id.radio_20mi)
-            else -> radioRadius.check(R.id.radio_5mi)
+            5.0 -> chipGroupRadius.check(R.id.chip_5mi)
+            10.0 -> chipGroupRadius.check(R.id.chip_10mi)
+            20.0 -> chipGroupRadius.check(R.id.chip_20mi)
+            else -> chipGroupRadius.check(R.id.chip_5mi)
         }
-        
-        // Handle radius change
-        radioRadius.setOnCheckedChangeListener { _, checkedId ->
-            val radius = when (checkedId) {
-                R.id.radio_5mi -> 5.0
-                R.id.radio_10mi -> 10.0
-                R.id.radio_20mi -> 20.0
+
+        // Handle radius chip change
+        chipGroupRadius.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
+            val radius = when (checkedIds.first()) {
+                R.id.chip_5mi -> 5.0
+                R.id.chip_10mi -> 10.0
+                R.id.chip_20mi -> 20.0
                 else -> 5.0
             }
             currentRadiusMiles = radius
             viewModel.loadDumpsterLocations(radius)
             bottomSheetDialog.dismiss()
         }
-        
-        // Handle expired checkbox
-        checkHideExpired.setOnCheckedChangeListener { _, isChecked ->
+
+        // Handle expired toggle
+        switchHideExpired.setOnCheckedChangeListener { _, isChecked ->
             hideExpiredPermits = isChecked
             applyFilters()
         }
-        
-        // Handle About button
-        btnAbout.setOnClickListener {
+
+        // Handle About row tap
+        rowAbout.setOnClickListener {
             showAboutDialog()
             bottomSheetDialog.dismiss()
         }
-        
+
         bottomSheetDialog.show()
     }
 
@@ -575,7 +582,7 @@ class MainActivity : AppCompatActivity() {
         val version = resolveAppVersion()
         val aboutMessage = getString(R.string.about_message, version)
         
-        androidx.appcompat.app.AlertDialog.Builder(this)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle(R.string.about_title)
             .setMessage(aboutMessage)
             .setPositiveButton("Close", null)

@@ -1,20 +1,21 @@
 <resources>
     <string name="app_name">Dumpster Tracker</string>
-    
+
     <!-- Legend -->
-    <string name="legend_title">Marker Types</string>
-    <string name="legend_building_permit">Building Permit</string>
-    <string name="legend_street_use">Street Use Permit</string>
-    
+    <string name="legend_title">Layers</string>
+    <string name="legend_building_permit">Building Permits</string>
+    <string name="legend_residential">Residential</string>
+    <string name="legend_commercial">Commercial</string>
+
     <!-- Status messages -->
-    <string name="loading_data">Loading dumpster locations…</string>
-    <string name="locations_found">%d locations found</string>
+    <string name="loading_data">Loading…</string>
+    <string name="locations_found">%d locations</string>
     <string name="error_loading">Error: %s</string>
-    
+
     <!-- Buttons -->
     <string name="recenter_description">Recenter on my location</string>
-    
+
     <!-- About -->
-    <string name="about_title">About Dumpster Tracker</string>
-    <string name="about_message">Dumpster Tracker v%s\n\nFind available dumpsters and storage containers in Seattle.\n\nData sources:\n• Building Permits\n• Street Use Permits\n\nLocation based search with clustering for easy navigation.</string>
+    <string name="about_title">Dumpster Tracker</string>
+    <string name="about_message">Version %s\n\nFind dumpsters and storage containers near active construction sites across Seattle.\n\nData sources:\n• Seattle Open Data — Building Permits\n• SDOT ArcGIS — Street Use Permits\n\nData refreshes automatically in the background.</string>
 </resources>

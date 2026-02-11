@@ -1,20 +1,62 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="orange_marker">#FF9800</color>
-    <color name="blue_marker">#2196F3</color>
-    
+    <!-- ── Brand / Seed ─────────────────────────────────────── -->
+    <color name="seed">#2E7D32</color>
+
+    <!-- ── Material 3 Light Scheme ──────────────────────────── -->
+    <color name="md_theme_primary">#2E7D32</color>
+    <color name="md_theme_onPrimary">#FFFFFF</color>
+    <color name="md_theme_primaryContainer">#B9F6CA</color>
+    <color name="md_theme_onPrimaryContainer">#002204</color>
+
+    <color name="md_theme_secondary">#506352</color>
+    <color name="md_theme_onSecondary">#FFFFFF</color>
+    <color name="md_theme_secondaryContainer">#D3E8D3</color>
+    <color name="md_theme_onSecondaryContainer">#0E1F12</color>
+
+    <color name="md_theme_tertiary">#39656E</color>
+    <color name="md_theme_onTertiary">#FFFFFF</color>
+    <color name="md_theme_tertiaryContainer">#BCEBF5</color>
+    <color name="md_theme_onTertiaryContainer">#001F25</color>
+
+    <color name="md_theme_error">#BA1A1A</color>
+    <color name="md_theme_onError">#FFFFFF</color>
+    <color name="md_theme_errorContainer">#FFDAD6</color>
+    <color name="md_theme_onErrorContainer">#410002</color>
+
+    <color name="md_theme_background">#F8FBF8</color>
+    <color name="md_theme_onBackground">#191C19</color>
+    <color name="md_theme_surface">#F8FBF8</color>
+    <color name="md_theme_onSurface">#191C19</color>
+    <color name="md_theme_surfaceVariant">#DEE5DB</color>
+    <color name="md_theme_onSurfaceVariant">#424940</color>
+    <color name="md_theme_outline">#727970</color>
+    <color name="md_theme_outlineVariant">#C2C9BD</color>
+    <color name="md_theme_inverseSurface">#2E312E</color>
+    <color name="md_theme_inverseOnSurface">#F0F1EC</color>
+    <color name="md_theme_surfaceContainerLowest">#FFFFFF</color>
+    <color name="md_theme_surfaceContainer">#ECF0EB</color>
+    <color name="md_theme_surfaceContainerHigh">#E7EBE5</color>
+
+    <!-- ── Map Marker Palette ───────────────────────────────── -->
+    <!-- Building permits — warm amber -->
+    <color name="marker_building">#F57C00</color>
+    <!-- Residential dumpsters — teal -->
+    <color name="marker_residential">#00897B</color>
+    <!-- Commercial / construction — indigo -->
+    <color name="marker_commercial">#5C6BC0</color>
+    <!-- Cluster bubble -->
+    <color name="marker_cluster">#455A64</color>
+    <!-- User location dot -->
+    <color name="user_location">#2196F3</color>
+    <color name="user_location_glow">#4DA6FF</color>
+
+    <!-- ── Convenience ──────────────────────────────────────── -->
     <color name="white">#FFFFFF</color>
     <color name="black">#000000</color>
-    
-    <!-- Material Design colors -->
-    <color name="md_theme_primary">#1976D2</color>
-    <color name="md_theme_onPrimary">#FFFFFF</color>
-    <color name="md_theme_primaryContainer">#D1E4FF</color>
-    <color name="md_theme_onPrimaryContainer">#001D36</color>
-    <color name="md_theme_secondary">#565F71</color>
-    <color name="md_theme_onSecondary">#FFFFFF</color>
-    <color name="md_theme_background">#FDFCFF</color>
-    <color name="md_theme_onBackground">#1A1C1E</color>
-    <color name="md_theme_surface">#FDFCFF</color>
-    <color name="md_theme_onSurface">#1A1C1E</color>
+    <color name="scrim">#52000000</color>
+
+    <!-- Legacy aliases (keep old references compiling) -->
+    <color name="orange_marker">@color/marker_building</color>
+    <color name="blue_marker">@color/marker_residential</color>
 </resources>
