@@ -3,8 +3,10 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:fitsSystemWindows="false"
     tools:context=".ui.MainActivity">
 
     <!-- Full-screen MapLibre Map -->
@@ -16,76 +18,6 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
-
-    <!-- ── Legend card (top-start) ──────────────────────────── -->
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/legend_card"
-        style="@style/Widget.DumpsterTracker.MapCard"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
-        android:layout_marginTop="12dp"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:paddingTop="10dp"
-            android:paddingBottom="6dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Layers"
-                android:textAppearance="?attr/textAppearanceLabelMedium"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:letterSpacing="0.06"
-                android:layout_marginBottom="2dp"/>
-
-            <!-- Building Permits -->
-            <com.google.android.material.checkbox.MaterialCheckBox
-                android:id="@+id/check_building"
-                android:layout_width="wrap_content"
-                android:layout_height="40dp"
-                android:text="Building Permits"
-                android:textAppearance="?attr/textAppearanceBodyMedium"
-                android:textColor="?attr/colorOnSurface"
-                android:checked="true"
-                android:minWidth="0dp"
-                android:paddingStart="4dp"
-                app:buttonTint="@color/marker_building" />
-
-            <!-- Residential Dumpsters -->
-            <com.google.android.material.checkbox.MaterialCheckBox
-                android:id="@+id/check_residential"
-                android:layout_width="wrap_content"
-                android:layout_height="40dp"
-                android:text="Residential"
-                android:textAppearance="?attr/textAppearanceBodyMedium"
-                android:textColor="?attr/colorOnSurface"
-                android:checked="true"
-                android:minWidth="0dp"
-                android:paddingStart="4dp"
-                app:buttonTint="@color/marker_residential" />
-
-            <!-- Commercial / Construction -->
-            <com.google.android.material.checkbox.MaterialCheckBox
-                android:id="@+id/check_commercial"
-                android:layout_width="wrap_content"
-                android:layout_height="40dp"
-                android:text="Commercial"
-                android:textAppearance="?attr/textAppearanceBodyMedium"
-                android:textColor="?attr/colorOnSurface"
-                android:checked="true"
-                android:minWidth="0dp"
-                android:paddingStart="4dp"
-                app:buttonTint="@color/marker_commercial" />
-        </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
 
     <!-- ── Status chip (top-end) ───────────────────────────── -->
     <com.google.android.material.card.MaterialCardView

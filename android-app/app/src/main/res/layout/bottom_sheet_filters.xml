@@ -27,6 +27,57 @@
         android:paddingTop="8dp"
         android:paddingBottom="16dp" />
 
+    <!-- ── Layers section ──────────────────────────────────── -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Layers"
+        android:textAppearance="?attr/textAppearanceLabelLarge"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:paddingHorizontal="24dp"
+        android:paddingBottom="4dp" />
+
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/check_building"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:text="Building Permits"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
+        android:textColor="?attr/colorOnSurface"
+        android:checked="true"
+        android:paddingHorizontal="24dp"
+        app:buttonTint="@color/marker_building" />
+
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/check_residential"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:text="Residential"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
+        android:textColor="?attr/colorOnSurface"
+        android:checked="true"
+        android:paddingHorizontal="24dp"
+        app:buttonTint="@color/marker_residential" />
+
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/check_commercial"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:text="Commercial"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
+        android:textColor="?attr/colorOnSurface"
+        android:checked="true"
+        android:paddingHorizontal="24dp"
+        android:layout_marginBottom="4dp"
+        app:buttonTint="@color/marker_commercial" />
+
+    <!-- Divider -->
+    <com.google.android.material.divider.MaterialDivider
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="24dp"
+        android:layout_marginBottom="12dp" />
+
     <!-- Search Radius section -->
     <TextView
         android:layout_width="wrap_content"

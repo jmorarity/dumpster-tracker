@@ -11,6 +11,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.dumpstertracker.app.R
 import com.dumpstertracker.app.data.model.DumpsterLocation
 import com.dumpstertracker.app.data.model.DumpsterType
@@ -91,6 +93,9 @@ class MainActivity : AppCompatActivity() {
         
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        // Handle system window insets so UI doesn't overlap status/nav bars
+        setupEdgeToEdgeInsets()
 
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
         mapView = binding.mapView
@@ -397,16 +402,7 @@ class MainActivity : AppCompatActivity() {
                 requestLocationPermission()
             }
         }
-        
-        // Checkbox filtering logic for legend
-        val filterListener = View.OnClickListener {
-            applyFilters()
-        }
-        
-        binding.checkBuilding.setOnClickListener(filterListener)
-        binding.checkResidential.setOnClickListener(filterListener)
-        binding.checkCommercial.setOnClickListener(filterListener)
-        
+
         // Bottom sheet filter button
         binding.fabFilters.setOnClickListener {
             showFilterBottomSheet()
@@ -415,13 +411,12 @@ class MainActivity : AppCompatActivity() {
 
     private var hideExpiredPermits: Boolean = true
     private var currentRadiusMiles: Double = 5.0
+    private var showBuilding: Boolean = true
+    private var showResidential: Boolean = true
+    private var showCommercial: Boolean = true
 
     private fun applyFilters() {
         viewModel.dumpsterLocations.value?.let { locations ->
-            val showBuilding = binding.checkBuilding.isChecked
-            val showResidential = binding.checkResidential.isChecked
-            val showCommercial = binding.checkCommercial.isChecked
-            
             filterAndUpdateMap(locations, showBuilding, showResidential, showCommercial, hideExpiredPermits)
         }
     }
@@ -431,6 +426,29 @@ class MainActivity : AppCompatActivity() {
         val bottomSheetView = layoutInflater.inflate(R.layout.bottom_sheet_filters, null)
         bottomSheetDialog.setContentView(bottomSheetView)
 
+        // Layer checkboxes
+        val checkBuilding = bottomSheetView.findViewById<com.google.android.material.checkbox.MaterialCheckBox>(R.id.check_building)
+        val checkResidential = bottomSheetView.findViewById<com.google.android.material.checkbox.MaterialCheckBox>(R.id.check_residential)
+        val checkCommercial = bottomSheetView.findViewById<com.google.android.material.checkbox.MaterialCheckBox>(R.id.check_commercial)
+
+        checkBuilding.isChecked = showBuilding
+        checkResidential.isChecked = showResidential
+        checkCommercial.isChecked = showCommercial
+
+        checkBuilding.setOnCheckedChangeListener { _, isChecked ->
+            showBuilding = isChecked
+            applyFilters()
+        }
+        checkResidential.setOnCheckedChangeListener { _, isChecked ->
+            showResidential = isChecked
+            applyFilters()
+        }
+        checkCommercial.setOnCheckedChangeListener { _, isChecked ->
+            showCommercial = isChecked
+            applyFilters()
+        }
+
+        // Radius chips
         val chipGroupRadius = bottomSheetView.findViewById<com.google.android.material.chip.ChipGroup>(R.id.chip_group_radius)
         val switchHideExpired = bottomSheetView.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.switch_hide_expired)
         val rowAbout = bottomSheetView.findViewById<android.widget.LinearLayout>(R.id.row_about)
@@ -473,6 +491,35 @@ class MainActivity : AppCompatActivity() {
         }
 
         bottomSheetDialog.show()
+    }
+
+    /**
+     * Apply system window insets so the status card and FABs don't
+     * overlap the status bar, navigation bar, or gesture area.
+     */
+    private fun setupEdgeToEdgeInsets() {
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
+            val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+
+            // Push status card below the status bar
+            val statusCard = binding.statusCard
+            val scLp = statusCard.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+            scLp.topMargin = insets.top + 12
+            statusCard.layoutParams = scLp
+
+            // Push FABs above the navigation / gesture bar
+            val fabRecenter = binding.fabRecenter
+            val frLp = fabRecenter.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+            frLp.bottomMargin = insets.bottom + 16
+            fabRecenter.layoutParams = frLp
+
+            val fabFilters = binding.fabFilters
+            val ffLp = fabFilters.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+            ffLp.bottomMargin = insets.bottom + 16
+            fabFilters.layoutParams = ffLp
+
+            windowInsets
+        }
     }
 
     private fun filterAndUpdateMap(
