@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.dumpstertracker.app.R
@@ -234,7 +235,7 @@ class MainActivity : AppCompatActivity() {
         // LAYER 2: Cluster Text
         val countLayer = SymbolLayer(CLUSTER_COUNT_LAYER_ID, SOURCE_ID)
         countLayer.setProperties(
-            textField(org.maplibre.android.style.expressions.Expression.toString(get("point_count"))),
+            textField(toString(get("point_count"))),
             textSize(12f),
             textColor(Color.WHITE),
             textIgnorePlacement(true),
@@ -325,7 +326,7 @@ class MainActivity : AppCompatActivity() {
         
         if (!detailUrl.isNullOrEmpty()) {
             dialog.setNeutralButton("View Details") { _, _ ->
-                startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(detailUrl)))
+                startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, detailUrl.toUri()))
             }
         }
         
@@ -421,6 +422,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    @SuppressLint("InflateParams")
     private fun showFilterBottomSheet() {
         val bottomSheetDialog = com.google.android.material.bottomsheet.BottomSheetDialog(this)
         val bottomSheetView = layoutInflater.inflate(R.layout.bottom_sheet_filters, null)
