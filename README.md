@@ -51,7 +51,12 @@ See [python-mock/README.md](python-mock/README.md) for the original prototype.
 
 ### 1.0 (2026-01-18)
 - Initial Release
-
+### 1.2 (2026-02-10)
+- Fixed record truncation: paginated Socrata and ArcGIS queries now fetch all records instead of silently capping at 1,000.
+- Added USE_CODE='31' (construction/commercial) alongside '31B' (residential), capturing ~14,500 additional dumpster permits.
+- Accurate pin placement via ArcGIS Layer 0 POINT geometry cross-reference (replaces polyline centroid, ~130 m improvement).
+- Fixed USE_CODE classification so commercial (31) and residential (31B) dumpsters render with correct legend colors.
+- Removed unused eyde-ia6x dataset references and dead model classes.
 ### 1.1 (2026-01-19)
 - Added Room-based cache + OkHttp disk cache so the map loads instantly from cached data and refreshes silently in the background.
 - Improved ArcGIS pin placement by computing polyline centroids with Geocoder fallback when geometry is missing.
