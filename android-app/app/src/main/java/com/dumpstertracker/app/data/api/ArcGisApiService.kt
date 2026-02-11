@@ -1,6 +1,7 @@
 package com.dumpstertracker.app.data.api
 
 import com.dumpstertracker.app.data.model.ArcGisResponse
+import com.dumpstertracker.app.data.model.ArcGisPointResponse
 import retrofit2.http.GET
 import retrofit2.http.Query
 
@@ -24,4 +25,19 @@ interface ArcGisApiService {
         @Query("resultRecordCount") limit: Int = 2000,
         @Query("resultOffset") offset: Int = 0
     ): ArcGisResponse
+
+    /**
+     * Query Layer 0 (Permits) for POINT geometry.
+     * Used to look up accurate point coordinates for permits found via Layer 2.
+     */
+    @GET("0/query")
+    suspend fun queryPermitPoints(
+        @Query("where") where: String,
+        @Query("outFields") outFields: String = "PERMIT_NUMBER",
+        @Query("returnGeometry") returnGeometry: Boolean = true,
+        @Query("outSR") outSR: String = "4326",
+        @Query("f") format: String = "json",
+        @Query("resultRecordCount") limit: Int = 2000,
+        @Query("resultOffset") offset: Int = 0
+    ): ArcGisPointResponse
 }

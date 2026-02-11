@@ -46,3 +46,37 @@ data class ArcGisGeometry(
     // List of paths, where each path is a list of [lon, lat] coordinates
     @Json(name = "paths") val paths: List<List<List<Double>>>? = null
 )
+
+/**
+ * Top-level response from ArcGIS Layer 0 (point geometry).
+ */
+@JsonClass(generateAdapter = true)
+data class ArcGisPointResponse(
+    @Json(name = "features") val features: List<ArcGisPointFeature> = emptyList()
+)
+
+/**
+ * Individual feature with POINT geometry from Layer 0.
+ */
+@JsonClass(generateAdapter = true)
+data class ArcGisPointFeature(
+    @Json(name = "attributes") val attributes: ArcGisPointAttributes,
+    @Json(name = "geometry") val geometry: ArcGisPointGeometry? = null
+)
+
+/**
+ * Minimal attributes for Layer 0 point lookup (just the join key).
+ */
+@JsonClass(generateAdapter = true)
+data class ArcGisPointAttributes(
+    @Json(name = "PERMIT_NUMBER") val permitNumber: String? = null
+)
+
+/**
+ * POINT geometry (x/y) from Layer 0.
+ */
+@JsonClass(generateAdapter = true)
+data class ArcGisPointGeometry(
+    @Json(name = "x") val x: Double? = null,  // longitude
+    @Json(name = "y") val y: Double? = null   // latitude
+)

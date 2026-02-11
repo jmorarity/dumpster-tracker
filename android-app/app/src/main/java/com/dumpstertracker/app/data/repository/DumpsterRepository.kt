@@ -226,15 +226,22 @@ class DumpsterRepository(private val context: Context) {
             val allPermits = (dumpsters + containers)
                 .distinctBy { (feature, _) -> feature.attributes.permitNumber }
 
+            // Batch-query Layer 0 for accurate POINT coordinates
+            val permitNumbers = allPermits.mapNotNull { (feature, _) -> feature.attributes.permitNumber }
+            val pointLookup = fetchPermitPoints(permitNumbers)
+            android.util.Log.d("DumpsterRepo", "Layer 0 point lookup: ${pointLookup.size}/${permitNumbers.size} permits have points")
+
             allPermits.mapNotNull { (feature, dumpsterType) ->
                 val attributes = feature.attributes
                 val geometry = feature.geometry
 
-                val centroid = calculateCentroid(geometry)
+                // Prefer Layer 0 point > polyline centroid > geocoded address
+                val coords = attributes.permitNumber?.let { pointLookup[it] }
+                    ?: calculateCentroid(geometry)
                     ?: attributes.address?.let { geocodeAddress(it) }
 
-                val lat = centroid?.first
-                val lng = centroid?.second
+                val lat = coords?.first
+                val lng = coords?.second
 
                 if (lat != null && lng != null) {
                     val id = attributes.permitNumber
@@ -284,6 +291,36 @@ class DumpsterRepository(private val context: Context) {
 
         android.util.Log.d("DumpsterRepo", "ArcGIS: fetched ${allFeatures.size} features for query (${(offset / ARCGIS_PAGE_SIZE) + 1} page(s))")
         return allFeatures
+    }
+
+    /**
+     * Batch-query Layer 0 for POINT coordinates keyed by PERMIT_NUMBER.
+     * Chunks permit numbers to stay within URL length limits and maxRecordCount.
+     */
+    private suspend fun fetchPermitPoints(permitNumbers: List<String>): Map<String, Pair<Double, Double>> {
+        if (permitNumbers.isEmpty()) return emptyMap()
+
+        val pointMap = mutableMapOf<String, Pair<Double, Double>>()
+        val uniquePermits = permitNumbers.distinct()
+
+        // Process in chunks of 200 to avoid overly long WHERE clauses
+        for (chunk in uniquePermits.chunked(200)) {
+            try {
+                val whereClause = "PERMIT_NUMBER IN (${chunk.joinToString(",") { "'$it'" }})"
+                val response = arcGisApi.queryPermitPoints(where = whereClause)
+                for (feature in response.features) {
+                    val pn = feature.attributes.permitNumber ?: continue
+                    val geom = feature.geometry ?: continue
+                    val lat = geom.y ?: continue
+                    val lng = geom.x ?: continue
+                    pointMap[pn] = Pair(lat, lng)
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("DumpsterRepo", "Layer 0 point lookup failed for chunk", e)
+            }
+        }
+
+        return pointMap
     }
 
     private fun isWithinRadius(
