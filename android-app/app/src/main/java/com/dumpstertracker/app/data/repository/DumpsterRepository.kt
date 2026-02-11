@@ -210,7 +210,7 @@ class DumpsterRepository(private val context: Context) {
 
             val dumpsterDeferred = async {
                 fetchAllArcGisPages(
-                    where = "USE_CODE = '31B' AND (PERMIT_STATUS = 'Issued' OR PERMIT_STATUS = 'Applied') AND USE_END_DATE > TIMESTAMP '$threeYearsAgoStr'"
+                    where = "USE_CODE IN ('31','31B') AND (PERMIT_STATUS = 'Issued' OR PERMIT_STATUS = 'Applied') AND USE_END_DATE > TIMESTAMP '$threeYearsAgoStr'"
                 ).map { feature -> feature to DumpsterType.STREET_USE_RESIDENTIAL }
             }
 
