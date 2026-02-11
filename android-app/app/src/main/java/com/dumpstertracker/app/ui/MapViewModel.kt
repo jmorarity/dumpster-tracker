@@ -51,8 +51,15 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
      * Update the user's current location and refresh data.
      */
     fun updateLocation(lat: Double, lng: Double) {
+        val isFirstLocation = _currentLocation.value?.let {
+            it.latitude == DumpsterRepository.SEATTLE_DEFAULT_LAT &&
+            it.longitude == DumpsterRepository.SEATTLE_DEFAULT_LNG
+        } ?: true
         _currentLocation.value = LatLng(lat, lng)
-        startObservingDumpsters()
+        // Only re-fetch data on the first real GPS fix (replacing the default)
+        if (isFirstLocation) {
+            loadDumpsterLocations(currentRadiusMiles)
+        }
     }
 
     /**

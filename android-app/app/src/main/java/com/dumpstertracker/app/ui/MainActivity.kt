@@ -64,6 +64,7 @@ class MainActivity : AppCompatActivity() {
     private var mapLibreMap: MapLibreMap? = null
     private lateinit var fusedLocationClient: FusedLocationProviderClient
     private var locationCallback: LocationCallback? = null
+    private var hasCenteredOnUser = false
     private val locationRequest: LocationRequest = LocationRequest.Builder(
         Priority.PRIORITY_BALANCED_POWER_ACCURACY,
         10_000L
@@ -363,14 +364,20 @@ class MainActivity : AppCompatActivity() {
         }
 
         viewModel.currentLocation.observe(this) { location ->
-            mapLibreMap?.animateCamera(
-                CameraUpdateFactory.newCameraPosition(
-                    CameraPosition.Builder()
-                        .target(LatLng(location.latitude, location.longitude))
-                        .zoom(DEFAULT_ZOOM)
-                        .build()
+            // Only auto-center on the very first real GPS fix
+            if (!hasCenteredOnUser) {
+                hasCenteredOnUser = true
+                mapLibreMap?.animateCamera(
+                    CameraUpdateFactory.newCameraPosition(
+                        CameraPosition.Builder()
+                            .target(LatLng(location.latitude, location.longitude))
+                            .zoom(DEFAULT_ZOOM)
+                            .build()
+                    )
                 )
-            )
+            }
+            // Always update the blue dot silently
+            updateUserLocationMarker(location.latitude, location.longitude)
         }
 
         viewModel.errorMessage.observe(this) { message ->
@@ -580,7 +587,6 @@ class MainActivity : AppCompatActivity() {
                 override fun onLocationResult(result: LocationResult) {
                     val location = result.lastLocation ?: return
                     viewModel.updateLocation(location.latitude, location.longitude)
-                    updateUserLocationMarker(location.latitude, location.longitude)
                 }
             }
         }
