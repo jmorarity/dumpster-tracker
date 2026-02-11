@@ -45,8 +45,11 @@
     <color name="marker_residential">#00897B</color>
     <!-- Commercial / construction — indigo -->
     <color name="marker_commercial">#5C6BC0</color>
-    <!-- Cluster bubble -->
-    <color name="marker_cluster">#455A64</color>
+    <!-- Cluster bubble — visible teal-grey -->
+    <color name="marker_cluster">#607D8B</color>
+
+    <!-- Card overlay background -->
+    <color name="card_overlay_bg">#F2FFFFFF</color>
     <!-- User location dot -->
     <color name="user_location">#2196F3</color>
     <color name="user_location_glow">#4DA6FF</color>

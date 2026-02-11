@@ -72,10 +72,9 @@
     </style>
 
     <!-- Map overlay card (legend / status) -->
-    <style name="Widget.DumpsterTracker.MapCard" parent="Widget.Material3.CardView.Filled">
-        <item name="cardBackgroundColor">@color/md_theme_surfaceContainerLowest</item>
+    <style name="Widget.DumpsterTracker.MapCard" parent="Widget.Material3.CardView.Elevated">
+        <item name="cardBackgroundColor">@color/card_overlay_bg</item>
         <item name="cardCornerRadius">16dp</item>
-        <item name="cardElevation">2dp</item>
-        <item name="android:alpha">0.95</item>
+        <item name="cardElevation">4dp</item>
     </style>
 </resources>

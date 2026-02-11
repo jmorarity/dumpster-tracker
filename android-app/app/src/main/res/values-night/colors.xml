@@ -34,4 +34,7 @@
     <color name="md_theme_surfaceContainerLowest">#131613</color>
     <color name="md_theme_surfaceContainer">#1D201D</color>
     <color name="md_theme_surfaceContainerHigh">#282B27</color>
+
+    <!-- Card overlay for map - dark but legible -->
+    <color name="card_overlay_bg">#F2303030</color>
 </resources>

@@ -42,7 +42,7 @@
                 android:layout_height="wrap_content"
                 android:text="Layers"
                 android:textAppearance="?attr/textAppearanceLabelMedium"
-                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textColor="@color/md_theme_onSurfaceVariant"
                 android:letterSpacing="0.06"
                 android:layout_marginBottom="2dp"/>
 
@@ -52,7 +52,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="40dp"
                 android:text="Building Permits"
-                android:textAppearance="?attr/textAppearanceBodySmall"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="@color/md_theme_onSurface"
                 android:checked="true"
                 android:minWidth="0dp"
                 android:paddingStart="4dp"
@@ -64,7 +65,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="40dp"
                 android:text="Residential"
-                android:textAppearance="?attr/textAppearanceBodySmall"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="@color/md_theme_onSurface"
                 android:checked="true"
                 android:minWidth="0dp"
                 android:paddingStart="4dp"
@@ -76,7 +78,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="40dp"
                 android:text="Commercial"
-                android:textAppearance="?attr/textAppearanceBodySmall"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="@color/md_theme_onSurface"
                 android:checked="true"
                 android:minWidth="0dp"
                 android:paddingStart="4dp"
@@ -116,7 +119,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:textAppearance="?attr/textAppearanceLabelSmall"
-                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textColor="@color/md_theme_onSurfaceVariant"
                 tools:text="Loading…" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
