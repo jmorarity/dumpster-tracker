@@ -638,11 +638,19 @@ class MainActivity : AppCompatActivity() {
     private fun showAboutDialog() {
         val version = resolveAppVersion()
         val aboutMessage = getString(R.string.about_message, version)
-        
+
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle(R.string.about_title)
             .setMessage(aboutMessage)
             .setPositiveButton("Close", null)
+            .setNeutralButton("Privacy Policy") { _, _ ->
+                startActivity(
+                    android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        getString(R.string.privacy_policy_url).toUri()
+                    )
+                )
+            }
             .show()
     }
 
