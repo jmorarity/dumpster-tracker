@@ -337,6 +337,7 @@ class MainActivity : AppCompatActivity() {
         viewModel.uiState.observe(this) { state ->
             when (state) {
                 is MapViewModel.UiState.Loading -> {
+                    binding.statusCard.visibility = View.VISIBLE
                     binding.progressBar.visibility = View.VISIBLE
                     binding.statusText.text = getString(R.string.loading_data)
                     binding.statusText.visibility = View.VISIBLE
@@ -344,11 +345,12 @@ class MainActivity : AppCompatActivity() {
                 is MapViewModel.UiState.Success -> {
                     binding.progressBar.visibility = View.GONE
                     binding.statusText.text = getString(R.string.locations_found, state.count)
-                    binding.statusText.postDelayed({
-                        binding.statusText.visibility = View.GONE
+                    binding.statusCard.postDelayed({
+                        binding.statusCard.visibility = View.GONE
                     }, 3000)
                 }
                 is MapViewModel.UiState.Error -> {
+                    binding.statusCard.visibility = View.VISIBLE
                     binding.progressBar.visibility = View.GONE
                     binding.statusText.text = getString(R.string.error_loading, state.message)
                     binding.statusText.visibility = View.VISIBLE
