@@ -20,9 +20,9 @@ data class DumpsterLocation(
 )
 
 enum class DumpsterType {
-    BUILDING_PERMIT,      // Orange marker - Building/Demolition permits
-    STREET_USE_RESIDENTIAL, // Blue marker - ROW-STORAGE / Residential containers
-    STREET_USE_COMMERCIAL   // Green marker - Commercial dumpsters
+    BUILDING_PERMIT,        // Amber marker - Building/Demolition permits
+    STREET_USE_RESIDENTIAL, // Teal marker - ROW-STORAGE / Residential containers
+    STREET_USE_COMMERCIAL   // Indigo marker - Commercial dumpsters
 }
 
 /**

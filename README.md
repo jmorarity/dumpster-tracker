@@ -11,8 +11,8 @@ _Coming soon_
 - **Full-screen map** with pan, zoom, and clustered markers (MapLibre GL + OpenStreetMap tiles — no API key required)
 - **Three marker types**:
   - 🟠 **Amber** — Building / demolition permits
-  - 🟢 **Teal** — Residential street use dumpsters
-  - 🔵 **Indigo** — Commercial / construction street use dumpsters
+  - 🟩 **Teal** — Residential street use dumpsters
+  - 🟦 **Indigo** — Commercial / construction street use dumpsters
 - **GPS location** with blue dot and one-tap recenter
 - **Offline-first** — Room-based cache loads instantly; background refresh keeps data current
 - **Configurable** — filter by layer, search radius (5 / 10 / 20 mi), and hide expired permits
@@ -30,6 +30,7 @@ dumpster-tracker/
 │   ├── tracker.py         # Map generation script
 │   └── pyproject.toml     # Poetry dependencies
 ├── PRIVACY_POLICY.md      # Privacy policy (Play Store / COPPA)
+├── LICENSE                # MIT
 └── README.md
 ```
 
@@ -60,8 +61,14 @@ dumpster-tracker/
 | Source | Dataset | What it provides |
 |--------|---------|------------------|
 | [Seattle Open Data](https://data.seattle.gov) | Building Permits `76t5-zqzr` (Socrata API) | Building & demolition permits with lat/lng |
-| [SDOT ArcGIS FeatureServer](https://gismaps.kingcounty.gov) | Layer 2 — Use Impacts | Street use permit polylines, USE_CODE, descriptions |
-| [SDOT ArcGIS FeatureServer](https://gismaps.kingcounty.gov) | Layer 0 — Permit Points | Accurate point geometry for pin placement |
+| [SDOT ArcGIS FeatureServer](https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/SU_Permit_Data_Model_Relationships/FeatureServer) | Layer 2 — Use Impacts | Street use permit polylines, USE_CODE, descriptions |
+| [SDOT ArcGIS FeatureServer](https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/SU_Permit_Data_Model_Relationships/FeatureServer) | Layer 0 — Permit Points | Accurate point geometry for pin placement |
+
+## License
+
+MIT — see [LICENSE](LICENSE). The municipal permit data it displays is
+published by the City of Seattle and King County under their own open data
+terms.
 
 ## Privacy
 
@@ -76,6 +83,18 @@ Contact: splittheaardvark@proton.me
 See [python-mock/README.md](python-mock/README.md) for the original Python map-generation prototype.
 
 ## Changelog
+
+### 2.0.2
+- **Restored a buildable project** — `gradlew`, `gradlew.bat` and the wrapper jar were missing from the repo, so a fresh clone could not build. Gradle is now 8.14.8 with a pinned, verified `distributionSha256Sum`.
+- **Targets API 36** — Google Play requires API 36 for new apps and updates. AGP 8.13.2, Kotlin 2.3.21 and Room 2.8.5 round out the toolchain; `targetSdk` 36 makes edge-to-edge mandatory, so insets now also account for display cutouts and landscape navigation bars.
+- **Fixed data loss on refresh** — a transient network error used to empty the cached dataset and report success. A refresh that fails, returns nothing from a source, or shrinks the dataset by more than half is now rejected and the previous cache is kept.
+- **Fixed silent ArcGIS failures** — the error envelope and `exceededTransferLimit` were not modelled, so a rejected query looked like "no permits found" and pagination ran on the wrong signal.
+- Cache replacement is atomic, so an interrupted write can no longer leave a half-empty database.
+- Added `.gitattributes` so the wrapper keeps LF endings and its executable bit.
+
+### 2.0.1
+- Opted out of the advertising ID, as required by Play policy.
+- Re-released with `versionCode` 5.
 
 ### 2.0 (2026-02-10)
 - **Material Design 3 overhaul** — green-seed M3 color scheme, semantic marker palette (amber / teal / indigo), custom shape appearances, MapCard and BottomSheet styles.

@@ -18,7 +18,10 @@ poetry run python tracker.py
 
 Generates `validated_dumpster_map.html` with clustered markers:
 - **Orange markers**: Building/demolition permits (inferred dumpster locations)
-- **Blue trash icons**: Street use permits for containers/dumpsters
+- **Default (blue) markers**: Street use permits for containers/dumpsters
+
+These are folium's built-in icon colors. The Android app superseded them with
+its own amber / teal / indigo marker palette.
 
 ## Data Sources
 
