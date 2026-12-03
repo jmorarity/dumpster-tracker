@@ -2,7 +2,6 @@ package com.dumpstertracker.app.data.api
 
 import android.content.Context
 import com.squareup.moshi.Moshi
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -53,9 +52,7 @@ object NetworkClient {
                 .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .build()
 
-            moshi = Moshi.Builder()
-                .add(KotlinJsonAdapterFactory())
-                .build()
+            moshi = Moshi.Builder().build()
 
             initialized = true
         }

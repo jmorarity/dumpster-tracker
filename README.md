@@ -86,7 +86,8 @@ See [python-mock/README.md](python-mock/README.md) for the original Python map-g
 
 ### 2.0.2
 - **Restored a buildable project** — `gradlew`, `gradlew.bat` and the wrapper jar were missing from the repo, so a fresh clone could not build. Gradle is now 8.14.8 with a pinned, verified `distributionSha256Sum`.
-- **Targets API 36** — Google Play requires API 36 for new apps and updates. AGP 8.13.2, Kotlin 2.3.21 and Room 2.8.5 round out the toolchain; `targetSdk` 36 makes edge-to-edge mandatory, so insets now also account for display cutouts and landscape navigation bars.
+- **Targets API 36** — Google Play requires API 36 for new apps and updates. AGP 8.13.2, Gradle 8.14.8, Kotlin 2.3.21 and Room 2.8.5 round out the toolchain; `targetSdk` 36 makes edge-to-edge mandatory, so insets now also account for display cutouts and landscape navigation bars.
+- **Switched annotation processing to KSP2** — Room and Moshi codegen now run through KSP instead of kapt, so `@JsonClass(generateAdapter = true)` finally produces adapters and Moshi no longer needs the reflection `KotlinJsonAdapterFactory`. Room schemas are exported to `app/schemas/` for review.
 - **Fixed data loss on refresh** — a transient network error used to empty the cached dataset and report success. A refresh that fails, returns nothing from a source, or shrinks the dataset by more than half is now rejected and the previous cache is kept.
 - **Fixed silent ArcGIS failures** — the error envelope and `exceededTransferLimit` were not modelled, so a rejected query looked like "no permits found" and pagination ran on the wrong signal.
 - Cache replacement is atomic, so an interrupted write can no longer leave a half-empty database.
