@@ -19,4 +19,7 @@ interface DumpsterDao {
 
     @Query("SELECT COUNT(*) FROM dumpster_locations")
     suspend fun count(): Int
+
+    @Query("SELECT MAX(updatedAt) FROM dumpster_locations")
+    suspend fun newestUpdate(): Long?
 }

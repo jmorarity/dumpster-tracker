@@ -20,8 +20,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 /**
@@ -51,6 +49,14 @@ class DumpsterRepository(private val context: Context) {
 
         private const val METERS_PER_MILE = 1609.34
 
+        /**
+         * Row IDs are prefixed with their source. Before this, a Socrata permit
+         * number and an SDOT permit number that happened to match collided on
+         * the primary key and one of them was silently overwritten.
+         */
+        private const val ID_PREFIX_BUILDING = "bp"
+        private const val ID_PREFIX_STREET_USE = "su"
+
         private const val SOURCE_BUILDING_PERMITS = "Seattle building permits"
         private const val SOURCE_STREET_USE = "SDOT street use permits"
 
@@ -69,44 +75,17 @@ class DumpsterRepository(private val context: Context) {
         /** Safety cap to prevent infinite pagination loops. */
         private const val MAX_PAGES = 50
 
-        fun isExpired(location: DumpsterLocation): Boolean {
-            val dateFormat = SimpleDateFormat("M/d/yy", Locale.US)
-            val currentDate = Date()
+        /**
+         * How long a snapshot stays authoritative. Permit data changes on the
+         * order of days, so refetching on every cold start is wasteful.
+         */
+        private const val CACHE_TTL_MILLIS = 6L * 60L * 60L * 1000L
 
-            location.endDate?.let { endDateStr ->
-                try {
-                    val date = dateFormat.parse(endDateStr)
-                    if (date?.before(currentDate) == true) {
-                        return true
-                    }
-                    return false
-                } catch (_: Exception) {
-                    // Ignore parse errors and fall back to start date check
-                }
-            }
-
-            if (location.type == DumpsterType.BUILDING_PERMIT) {
-                location.startDate?.let { startDateStr ->
-                    try {
-                        val issueDate = dateFormat.parse(startDateStr)
-                        if (issueDate != null) {
-                            val threeYearsAgo = java.util.Calendar.getInstance().apply {
-                                time = currentDate
-                                add(java.util.Calendar.YEAR, -3)
-                            }.time
-
-                            if (issueDate.before(threeYearsAgo)) {
-                                return true
-                            }
-                        }
-                    } catch (_: Exception) {
-                        // Ignore parse errors
-                    }
-                }
-            }
-
-            return false
-        }
+        fun isExpired(location: DumpsterLocation): Boolean = PermitDates.isExpired(
+            endDate = location.endDate,
+            startDate = location.startDate,
+            isBuildingPermit = location.type == DumpsterType.BUILDING_PERMIT
+        )
     }
 
     init {
@@ -118,6 +97,12 @@ class DumpsterRepository(private val context: Context) {
     private val geocoder by lazy { Geocoder(context, Locale.US) }
     private val dumpsterDatabase = DumpsterDatabase.getInstance(context)
     private val dumpsterDao = dumpsterDatabase.dumpsterDao()
+
+    /** True when the cached snapshot is old enough to be worth re-fetching. */
+    suspend fun isCacheStale(): Boolean = withContext(Dispatchers.IO) {
+        val newest = dumpsterDao.newestUpdate() ?: return@withContext true
+        System.currentTimeMillis() - newest > CACHE_TTL_MILLIS
+    }
 
     fun observeDumpsters(
         centerLat: Double,
@@ -196,35 +181,9 @@ class DumpsterRepository(private val context: Context) {
         android.util.Log.d("DumpsterRepo", "Cached ${entities.size} dumpster locations")
     }
 
-    /**
-     * Convert ISO date string to short format (M/d/yy).
-     * Handles both with and without milliseconds.
-     */
-    private fun formatDate(isoDate: String?): String? {
-        if (isoDate.isNullOrEmpty()) return null
-        return try {
-            val date = try {
-                SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US).parse(isoDate)
-            } catch (_: Exception) {
-                try {
-                    SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).parse(isoDate)
-                } catch (_: Exception) {
-                    null
-                }
-            }
-            date?.let { SimpleDateFormat("M/d/yy", Locale.US).format(it) }
-        } catch (_: Exception) {
-            null
-        }
-    }
-
     private suspend fun fetchBuildingPermits(): SourceSnapshot {
         return try {
-            val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-            val threeYearsAgo = java.util.Calendar.getInstance().apply {
-                add(java.util.Calendar.YEAR, -3)
-            }.time
-            val threeYearsAgoStr = dateFormat.format(threeYearsAgo)
+            val threeYearsAgoStr = PermitDates.threeYearsAgoIsoDate()
 
             val whereClause = "permittypemapped IN ('Building', 'Demolition') AND statuscurrent LIKE '%Issued%' AND issueddate >= '$threeYearsAgoStr'"
 
@@ -242,8 +201,10 @@ class DumpsterRepository(private val context: Context) {
                     val lat = permit.latitude?.toDoubleOrNull()
                     val lng = permit.longitude?.toDoubleOrNull()
                     if (lat != null && lng != null) {
-                        val id = permit.permitNum
-                            ?: "building-${permit.address.orEmpty()}-${permit.issuedDate.orEmpty()}-${lat}-${lng}"
+                        // Namespaced: a Socrata permit number and an SDOT permit
+                        // number are different identifiers from different systems.
+                        val id = permit.permitNum?.let { "${ID_PREFIX_BUILDING}-$it" }
+                            ?: "$ID_PREFIX_BUILDING-${permit.address.orEmpty()}-${permit.issuedDate.orEmpty()}-$lat-$lng"
 
                         DumpsterLocation(
                             id = id,
@@ -253,8 +214,8 @@ class DumpsterRepository(private val context: Context) {
                             address = permit.address,
                             description = permit.description ?: permit.permitType,
                             status = permit.status,
-                            startDate = formatDate(permit.issuedDate),
-                            endDate = formatDate(permit.expiresDate),
+                            startDate = PermitDates.shortFromIso(permit.issuedDate),
+                            endDate = PermitDates.shortFromIso(permit.expiresDate),
                             detailUrl = permit.link?.url
                         )
                     } else null
@@ -283,11 +244,7 @@ class DumpsterRepository(private val context: Context) {
 
     private suspend fun fetchStreetUsePermits(): SourceSnapshot = coroutineScope {
         try {
-            val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
-            val threeYearsAgo = java.util.Calendar.getInstance().apply {
-                add(java.util.Calendar.YEAR, -3)
-            }.time
-            val threeYearsAgoStr = dateFormat.format(threeYearsAgo)
+            val threeYearsAgoStr = PermitDates.threeYearsAgoArcGisTimestamp()
 
             val dumpsterDeferred = async {
                 fetchAllArcGisPages(
@@ -332,8 +289,8 @@ class DumpsterRepository(private val context: Context) {
                 val lng = coords?.second
 
                 if (lat != null && lng != null) {
-                    val id = attributes.permitNumber
-                        ?: "street-${attributes.address.orEmpty()}-${attributes.useDescription.orEmpty()}-${lat}-${lng}"
+                    val id = attributes.permitNumber?.let { "$ID_PREFIX_STREET_USE-$it" }
+                        ?: "$ID_PREFIX_STREET_USE-${attributes.address.orEmpty()}-${attributes.useDescription.orEmpty()}-$lat-$lng"
 
                     DumpsterLocation(
                         id = id,
@@ -346,8 +303,8 @@ class DumpsterRepository(private val context: Context) {
                             ?: attributes.description
                             ?: attributes.permitSubtype,
                         status = attributes.status,
-                        startDate = attributes.startDate?.let { epochMs -> Date(epochMs).let { d -> SimpleDateFormat("M/d/yy", Locale.US).format(d) } },
-                        endDate = attributes.endDate?.let { epochMs -> Date(epochMs).let { d -> SimpleDateFormat("M/d/yy", Locale.US).format(d) } },
+                        startDate = PermitDates.shortFromEpochMillis(attributes.startDate),
+                        endDate = PermitDates.shortFromEpochMillis(attributes.endDate),
                         detailUrl = null
                     )
                 } else null

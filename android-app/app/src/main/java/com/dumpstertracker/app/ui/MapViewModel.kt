@@ -28,6 +28,9 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
     /** True while a network refresh is in flight; cache emissions are not a result. */
     private var isRefreshing = false
 
+    /** False until the first real GPS fix replaces the Seattle placeholder. */
+    private var hasRealFix = false
+
     // Current user location (or default)
     private val _currentLocation = MutableLiveData<LatLng>()
     val currentLocation: LiveData<LatLng> = _currentLocation
@@ -54,17 +57,20 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Update the user's current location and refresh data.
+     * Update the user's current location.
+     *
+     * The network fetch is deliberately not repeated per fix: the whole dataset
+     * is cached anyway, so moving only needs the local radius re-applied.
      */
     fun updateLocation(lat: Double, lng: Double) {
-        val isFirstLocation = _currentLocation.value?.let {
-            it.latitude == DumpsterRepository.SEATTLE_DEFAULT_LAT &&
-            it.longitude == DumpsterRepository.SEATTLE_DEFAULT_LNG
-        } ?: true
+        val isFirstFix = !hasRealFix
         _currentLocation.value = LatLng(lat, lng)
-        // Only re-fetch data on the first real GPS fix (replacing the default)
-        if (isFirstLocation) {
-            loadDumpsterLocations(currentRadiusMiles)
+
+        if (isFirstFix) {
+            hasRealFix = true
+            // Replace the Seattle placeholder with results centered on the user.
+            startObservingDumpsters()
+            refreshDumpsters()
         }
     }
 
@@ -72,6 +78,7 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
      * Use the default Seattle location.
      */
     fun useDefaultLocation() {
+        hasRealFix = false
         _currentLocation.value = LatLng(
             DumpsterRepository.SEATTLE_DEFAULT_LAT,
             DumpsterRepository.SEATTLE_DEFAULT_LNG
@@ -81,11 +88,20 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Load dumpster locations centered on current location.
+     *
+     * The cached snapshot is shown immediately and only re-fetched when it has
+     * aged out, so relaunching the app doesn't re-download every permit.
      */
     fun loadDumpsterLocations(radiusMiles: Double = DumpsterRepository.DEFAULT_RADIUS_MILES) {
         currentRadiusMiles = radiusMiles
         startObservingDumpsters()
-        refreshDumpsters()
+
+        refreshJob?.cancel()
+        viewModelScope.launch {
+            if (repository.isCacheStale()) {
+                refreshDumpsters()
+            }
+        }
     }
 
     private fun startObservingDumpsters() {
