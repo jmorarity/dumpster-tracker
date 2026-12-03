@@ -16,4 +16,7 @@ interface DumpsterDao {
 
     @Query("DELETE FROM dumpster_locations")
     suspend fun clearAll()
+
+    @Query("SELECT COUNT(*) FROM dumpster_locations")
+    suspend fun count(): Int
 }

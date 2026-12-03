@@ -8,7 +8,20 @@ import com.squareup.moshi.JsonClass
  */
 @JsonClass(generateAdapter = true)
 data class ArcGisResponse(
-    @Json(name = "features") val features: List<ArcGisFeature> = emptyList()
+    @Json(name = "features") val features: List<ArcGisFeature> = emptyList(),
+    @Json(name = "error") val error: ArcGisError? = null,
+    @Json(name = "exceededTransferLimit") val exceededTransferLimit: Boolean = false
+)
+
+/**
+ * Error envelope ArcGIS returns instead of `features` when a query is rejected.
+ * Without this the payload decodes to an empty feature list and looks like
+ * "no permits found" rather than a failed request.
+ */
+@JsonClass(generateAdapter = true)
+data class ArcGisError(
+    @Json(name = "code") val code: Int? = null,
+    @Json(name = "message") val message: String? = null
 )
 
 /**
@@ -52,7 +65,9 @@ data class ArcGisGeometry(
  */
 @JsonClass(generateAdapter = true)
 data class ArcGisPointResponse(
-    @Json(name = "features") val features: List<ArcGisPointFeature> = emptyList()
+    @Json(name = "features") val features: List<ArcGisPointFeature> = emptyList(),
+    @Json(name = "error") val error: ArcGisError? = null,
+    @Json(name = "exceededTransferLimit") val exceededTransferLimit: Boolean = false
 )
 
 /**

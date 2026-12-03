@@ -6,7 +6,9 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import com.dumpstertracker.app.data.model.DumpsterLocation
+import com.dumpstertracker.app.data.repository.CacheUnusableException
 import com.dumpstertracker.app.data.repository.DumpsterRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -20,7 +22,11 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = DumpsterRepository(application.applicationContext)
     private var observeJob: Job? = null
+    private var refreshJob: Job? = null
     private var currentRadiusMiles: Double = DumpsterRepository.DEFAULT_RADIUS_MILES
+
+    /** True while a network refresh is in flight; cache emissions are not a result. */
+    private var isRefreshing = false
 
     // Current user location (or default)
     private val _currentLocation = MutableLiveData<LatLng>()
@@ -92,21 +98,40 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
                 radiusMiles = currentRadiusMiles
             ).collectLatest { locations ->
                 _dumpsterLocations.value = locations
-                _uiState.value = UiState.Success(locations.size)
-                _errorMessage.value = null
+                // Only report success once the refresh that produced these rows
+                // finished; otherwise the UI flashes "0 locations" mid-flight.
+                if (!isRefreshing) {
+                    _uiState.value = UiState.Success(locations.size)
+                }
             }
         }
     }
 
     private fun refreshDumpsters() {
+        refreshJob?.cancel()
         _uiState.value = UiState.Loading
-        viewModelScope.launch {
-            val result = repository.refreshDumpsters()
-            result.exceptionOrNull()?.let { error ->
-                _uiState.value = UiState.Error(error.message ?: "Unknown error")
-                _errorMessage.value = error.message
+        isRefreshing = true
+        refreshJob = viewModelScope.launch {
+            try {
+                val result = repository.refreshDumpsters()
+                result.exceptionOrNull()?.let { error ->
+                    reportRefreshFailure(error)
+                }
+            } catch (e: CancellationException) {
+                // Superseded by a newer refresh; that one owns the UI state.
+                throw e
+            } finally {
+                isRefreshing = false
             }
         }
+    }
+
+    private fun reportRefreshFailure(error: Throwable) {
+        val message = error.message ?: "Unknown error"
+        _uiState.value = UiState.Error(message)
+        // A rejected snapshot is expected occasionally and already logged by the
+        // repository; only surface failures the user can actually act on.
+        _errorMessage.value = if (error is CacheUnusableException) null else message
     }
 
     /**
