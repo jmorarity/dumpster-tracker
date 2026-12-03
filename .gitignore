@@ -1,5 +1,6 @@
 
 android-app/.gradle/
+android-app/.kotlin/
 android-app/.idea/
 android-app/build/
 

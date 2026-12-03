@@ -30,16 +30,16 @@ enum class DumpsterType {
  */
 @JsonClass(generateAdapter = true)
 data class BuildingPermitResponse(
-    @Json(name = "permitnum") val permitNum: String? = null,
-    @Json(name = "permittypemapped") val permitType: String? = null,
-    @Json(name = "statuscurrent") val status: String? = null,
-    @Json(name = "latitude") val latitude: String? = null,
-    @Json(name = "longitude") val longitude: String? = null,
-    @Json(name = "description") val description: String? = null,
-    @Json(name = "originaladdress1") val address: String? = null,
-    @Json(name = "issueddate") val issuedDate: String? = null,
-    @Json(name = "expiresdate") val expiresDate: String? = null,
-    @Json(name = "link") val link: LinkObject? = null
+    @param:Json(name = "permitnum") val permitNum: String? = null,
+    @param:Json(name = "permittypemapped") val permitType: String? = null,
+    @param:Json(name = "statuscurrent") val status: String? = null,
+    @param:Json(name = "latitude") val latitude: String? = null,
+    @param:Json(name = "longitude") val longitude: String? = null,
+    @param:Json(name = "description") val description: String? = null,
+    @param:Json(name = "originaladdress1") val address: String? = null,
+    @param:Json(name = "issueddate") val issuedDate: String? = null,
+    @param:Json(name = "expiresdate") val expiresDate: String? = null,
+    @param:Json(name = "link") val link: LinkObject? = null
 )
 
 /**
@@ -47,5 +47,5 @@ data class BuildingPermitResponse(
  */
 @JsonClass(generateAdapter = true)
 data class LinkObject(
-    @Json(name = "url") val url: String? = null
+    @param:Json(name = "url") val url: String? = null
 )

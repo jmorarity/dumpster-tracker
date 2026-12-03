@@ -16,11 +16,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.util.Locale
+import kotlin.coroutines.resume
 
 /**
  * Raised when a refresh produced data too incomplete to replace the cache with.
@@ -84,6 +87,12 @@ class DumpsterRepository(private val context: Context) {
          * order of days, so refetching on every cold start is wasteful.
          */
         private const val CACHE_TTL_MILLIS = 6L * 60L * 60L * 1000L
+
+        /**
+         * Upper bound on a single reverse-geocode. The API 33+ listener is not
+         * guaranteed to fire, and one unresponsive lookup must not stall refresh.
+         */
+        private const val GEOCODE_TIMEOUT_MILLIS = 5_000L
 
         fun isExpired(location: DumpsterLocation): Boolean = PermitDates.isExpired(
             endDate = location.endDate,
@@ -474,19 +483,40 @@ class DumpsterRepository(private val context: Context) {
         }
     }
 
-    private fun geocodeAddress(address: String): Pair<Double, Double>? {
+    private suspend fun geocodeAddress(address: String): Pair<Double, Double>? {
         return try {
             val result = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                geocoder.getFromLocationName(address, 1)?.firstOrNull()
+                // The listener is not guaranteed to fire if the platform request
+                // stalls; bound it so one address cannot hang the whole refresh.
+                withTimeoutOrNull(GEOCODE_TIMEOUT_MILLIS) {
+                    suspendCancellableCoroutine { continuation ->
+                        geocoder.getFromLocationName(
+                            address,
+                            1,
+                            object : Geocoder.GeocodeListener {
+                                override fun onGeocode(addresses: MutableList<android.location.Address>) {
+                                    continuation.resume(addresses.firstOrNull())
+                                }
+
+                                override fun onError(errorMessage: String?) {
+                                    continuation.resume(null)
+                                }
+                            }
+                        )
+                    }
+                }
             } else {
                 @Suppress("DEPRECATION")
-                val legacy = geocoder.getFromLocationName(address, 1)
-                legacy?.firstOrNull()
+                withContext(Dispatchers.IO) {
+                    geocoder.getFromLocationName(address, 1)?.firstOrNull()
+                }
             }
 
             val lat = result?.latitude
             val lng = result?.longitude
             if (lat != null && lng != null) Pair(lat, lng) else null
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             null
         }

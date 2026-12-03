@@ -10,9 +10,9 @@ import com.squareup.moshi.JsonClass
 data class ArcGisResponse(
     // Nullable: ArcGIS omits the field entirely on some error/rejected payloads,
     // and "absent" must not be confused with "this page has no rows".
-    @Json(name = "features") val features: List<ArcGisFeature>? = null,
-    @Json(name = "error") val error: ArcGisError? = null,
-    @Json(name = "exceededTransferLimit") val exceededTransferLimit: Boolean = false
+    @param:Json(name = "features") val features: List<ArcGisFeature>? = null,
+    @param:Json(name = "error") val error: ArcGisError? = null,
+    @param:Json(name = "exceededTransferLimit") val exceededTransferLimit: Boolean = false
 )
 
 /**
@@ -22,8 +22,8 @@ data class ArcGisResponse(
  */
 @JsonClass(generateAdapter = true)
 data class ArcGisError(
-    @Json(name = "code") val code: Int? = null,
-    @Json(name = "message") val message: String? = null
+    @param:Json(name = "code") val code: Int? = null,
+    @param:Json(name = "message") val message: String? = null
 )
 
 /**
@@ -31,8 +31,8 @@ data class ArcGisError(
  */
 @JsonClass(generateAdapter = true)
 data class ArcGisFeature(
-    @Json(name = "attributes") val attributes: ArcGisAttributes,
-    @Json(name = "geometry") val geometry: ArcGisGeometry? = null
+    @param:Json(name = "attributes") val attributes: ArcGisAttributes,
+    @param:Json(name = "geometry") val geometry: ArcGisGeometry? = null
 )
 
 /**
@@ -41,16 +41,16 @@ data class ArcGisFeature(
  */
 @JsonClass(generateAdapter = true)
 data class ArcGisAttributes(
-    @Json(name = "PERMIT_NUMBER") val permitNumber: String? = null,
-    @Json(name = "PERMIT_SUBTYPE") val permitSubtype: String? = null,
-    @Json(name = "PERMIT_STATUS") val status: String? = null,
-    @Json(name = "USE_CODE") val useCode: String? = null,
-    @Json(name = "ADDRESS") val address: String? = null,
-    @Json(name = "DESCRIPTION") val description: String? = null, // Sometimes PROJECT_DESCRIPTION or USE_DESCRIPTION
-    @Json(name = "PROJECT_DESCRIPTION") val projectDescription: String? = null,
-    @Json(name = "USE_DESCRIPTION") val useDescription: String? = null,
-    @Json(name = "USE_START_DATE") val startDate: Long? = null, // Epoch ms
-    @Json(name = "USE_END_DATE") val endDate: Long? = null      // Epoch ms
+    @param:Json(name = "PERMIT_NUMBER") val permitNumber: String? = null,
+    @param:Json(name = "PERMIT_SUBTYPE") val permitSubtype: String? = null,
+    @param:Json(name = "PERMIT_STATUS") val status: String? = null,
+    @param:Json(name = "USE_CODE") val useCode: String? = null,
+    @param:Json(name = "ADDRESS") val address: String? = null,
+    @param:Json(name = "DESCRIPTION") val description: String? = null, // Sometimes PROJECT_DESCRIPTION or USE_DESCRIPTION
+    @param:Json(name = "PROJECT_DESCRIPTION") val projectDescription: String? = null,
+    @param:Json(name = "USE_DESCRIPTION") val useDescription: String? = null,
+    @param:Json(name = "USE_START_DATE") val startDate: Long? = null, // Epoch ms
+    @param:Json(name = "USE_END_DATE") val endDate: Long? = null      // Epoch ms
 )
 
 /**
@@ -59,7 +59,7 @@ data class ArcGisAttributes(
 @JsonClass(generateAdapter = true)
 data class ArcGisGeometry(
     // List of paths, where each path is a list of [lon, lat] coordinates
-    @Json(name = "paths") val paths: List<List<List<Double>>>? = null
+    @param:Json(name = "paths") val paths: List<List<List<Double>>>? = null
 )
 
 /**
@@ -67,9 +67,9 @@ data class ArcGisGeometry(
  */
 @JsonClass(generateAdapter = true)
 data class ArcGisPointResponse(
-    @Json(name = "features") val features: List<ArcGisPointFeature> = emptyList(),
-    @Json(name = "error") val error: ArcGisError? = null,
-    @Json(name = "exceededTransferLimit") val exceededTransferLimit: Boolean = false
+    @param:Json(name = "features") val features: List<ArcGisPointFeature> = emptyList(),
+    @param:Json(name = "error") val error: ArcGisError? = null,
+    @param:Json(name = "exceededTransferLimit") val exceededTransferLimit: Boolean = false
 )
 
 /**
@@ -77,8 +77,8 @@ data class ArcGisPointResponse(
  */
 @JsonClass(generateAdapter = true)
 data class ArcGisPointFeature(
-    @Json(name = "attributes") val attributes: ArcGisPointAttributes,
-    @Json(name = "geometry") val geometry: ArcGisPointGeometry? = null
+    @param:Json(name = "attributes") val attributes: ArcGisPointAttributes,
+    @param:Json(name = "geometry") val geometry: ArcGisPointGeometry? = null
 )
 
 /**
@@ -86,7 +86,7 @@ data class ArcGisPointFeature(
  */
 @JsonClass(generateAdapter = true)
 data class ArcGisPointAttributes(
-    @Json(name = "PERMIT_NUMBER") val permitNumber: String? = null
+    @param:Json(name = "PERMIT_NUMBER") val permitNumber: String? = null
 )
 
 /**
@@ -94,6 +94,6 @@ data class ArcGisPointAttributes(
  */
 @JsonClass(generateAdapter = true)
 data class ArcGisPointGeometry(
-    @Json(name = "x") val x: Double? = null,  // longitude
-    @Json(name = "y") val y: Double? = null   // latitude
+    @param:Json(name = "x") val x: Double? = null,  // longitude
+    @param:Json(name = "y") val y: Double? = null   // latitude
 )
