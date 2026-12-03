@@ -20,26 +20,27 @@ The App requests access to your device's location **solely** to center the map o
 
 - Never sent to the App's own servers — the App has no backend and no user accounts.
 - Not included in any permit query: the radius filter is applied **on your device**, against the locally cached dataset, not by asking a server for "permits near me".
-- **Never stored persistently** — your coordinates are held in memory only while the App is in the foreground and are discarded when the App is closed.
-- **Not used to request map tiles.** The map requests the tiles needed to draw what is on screen, which is a consequence of where you have navigated; your coordinates are not passed to the tile server as part of the request.
-- **Fully optional** — if you deny location permission, the App defaults to a central Seattle location and remains fully functional.
+- Not written to the App's database or any app-owned file. Your coordinates are held in memory while the App runs, and Android may keep them in the saved instance state used to restore the screen after the process is killed. They are discarded when the App's data is cleared.
+- Not sent to the map tile server. Tiles are requested for the map squares needed to draw the viewport, which reflects where you have navigated rather than a coordinate passed in the request. If you tap the recenter button, the viewport moves to your position and the tiles for that area are fetched; the tile server learns which squares you viewed, as it would for any pan.
+- **Fully optional** — if you deny location permission, or grant only approximate location, the App uses a central Seattle default (or your approximate position) and remains fully functional.
 
-The location permission is precise location. The App does not request background location, and it does not record, track, or build a history of where you have been.
+The App accepts either precise or approximate location; it does not require precise location to work. It does not request background location, and it does not record, track, or build a history of where you have been.
 
 ### Network Requests
 
 The App makes unauthenticated network requests to the following **public data sources** to fetch permit information and map tiles:
 
-- **City of Seattle Open Data Portal** (`data.seattle.gov`) — building and demolition permit records, fetched whole.
-- **ArcGIS FeatureServer** (`services.arcgis.com`) — SDOT street use permit records, fetched whole.
+- **City of Seattle Open Data Portal** (`data.seattle.gov`) — building and demolition permits issued in roughly the last three years, in a single filtered query.
+- **ArcGIS FeatureServer** (`services.arcgis.com`) — SDOT street use permits matching the dumpster/container use codes and currently issued or applied for, in a single filtered query.
 - **OpenStreetMap tile servers** (`tile.openstreetmap.org`) — map imagery.
 - **OpenMapTiles** (`fonts.openmaptiles.org`) — map label fonts.
+- **Android platform geocoding**, only when a permit has no geometry at all and the App needs a fallback position for it. The platform geocoder may itself use a network service, depending on device and network, and is handled under Google's or the device vendor's privacy terms rather than this policy.
 
 **No personal information is included in any network request.** The App does not send your device location, an account identifier, or an advertising identifier to any of these services, and no API keys or app tokens are used.
 
 Two details worth being precise about:
 
-- **Permit queries are not location-specific.** The App downloads the full permit datasets and filters them by radius on-device, so the data providers do not learn where you are looking.
+- **Permit queries are not location-specific.** The App downloads the permit subsets described above and filters them by radius on-device, so the data providers do not learn where you are looking.
 - **Like any HTTP request, these requests reveal your IP address to the service being contacted**, and the map tile and font services see which map squares were requested. The App does not add anything to that, but it cannot prevent the recipient from logging what any web request inherently exposes. The permit sources are public government data services and the tile/font providers are volunteer- and community-funded open-source projects; see their own policies for how they handle request logs.
 
 No other third parties are contacted. The App contains no analytics SDK, no advertising SDK, no crash-reporting SDK, and no social or attribution SDK.

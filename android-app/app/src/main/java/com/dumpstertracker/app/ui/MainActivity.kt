@@ -520,26 +520,39 @@ class MainActivity : AppCompatActivity() {
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
 
+            // Layout margins are start/end, but window insets are physically
+            // left/right, so mirror them or RTL locales put a control under the
+            // cutout. Resolve once per insets pass, not once per view.
+            val isRtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            val insetStart = if (isRtl) insets.right else insets.left
+            val insetEnd = if (isRtl) insets.left else insets.right
+
             // Status card: clear the status bar and any cutout, and stay off side nav bars.
             val statusCard = binding.statusCard
             val scLp = statusCard.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
             scLp.topMargin = insets.top + padVertical
-            scLp.marginStart = insets.left
-            scLp.marginEnd = insets.right
+            scLp.marginEnd = insetEnd
             statusCard.layoutParams = scLp
 
             // FABs: clear the bottom nav/gesture bar and side-mounted nav bars in landscape.
             val fabRecenter = binding.fabRecenter
             val frLp = fabRecenter.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
             frLp.bottomMargin = insets.bottom + padHorizontal
-            frLp.marginEnd = insets.right + padHorizontal
+            frLp.marginEnd = insetEnd + padHorizontal
             fabRecenter.layoutParams = frLp
 
             val fabFilters = binding.fabFilters
             val ffLp = fabFilters.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
             ffLp.bottomMargin = insets.bottom + padHorizontal
-            ffLp.marginStart = insets.left + padHorizontal
+            ffLp.marginStart = insetStart
             fabFilters.layoutParams = ffLp
+
+            // Attribution is bottom-start, alongside the filters FAB.
+            val attribution = binding.mapAttribution
+            val atLp = attribution.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+            atLp.bottomMargin = insets.bottom + padHorizontal
+            atLp.marginStart = insetStart + padHorizontal
+            attribution.layoutParams = atLp
 
             windowInsets
         }

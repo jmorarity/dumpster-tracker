@@ -8,7 +8,9 @@ import com.squareup.moshi.JsonClass
  */
 @JsonClass(generateAdapter = true)
 data class ArcGisResponse(
-    @Json(name = "features") val features: List<ArcGisFeature> = emptyList(),
+    // Nullable: ArcGIS omits the field entirely on some error/rejected payloads,
+    // and "absent" must not be confused with "this page has no rows".
+    @Json(name = "features") val features: List<ArcGisFeature>? = null,
     @Json(name = "error") val error: ArcGisError? = null,
     @Json(name = "exceededTransferLimit") val exceededTransferLimit: Boolean = false
 )

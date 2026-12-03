@@ -31,6 +31,7 @@ class CacheUnusableException(message: String) : IOException(message)
 /** One source's contribution to a refresh. */
 private data class SourceSnapshot(
     val source: String,
+    val idPrefix: String,
     val locations: List<DumpsterLocation>
 )
 
@@ -59,6 +60,9 @@ class DumpsterRepository(private val context: Context) {
 
         private const val SOURCE_BUILDING_PERMITS = "Seattle building permits"
         private const val SOURCE_STREET_USE = "SDOT street use permits"
+
+        /** Every prefix [buildSnapshot] can produce; used to scope cache comparisons. */
+        private val KNOWN_ID_PREFIXES = setOf(ID_PREFIX_BUILDING, ID_PREFIX_STREET_USE)
 
         /** Page size for Socrata API requests. */
         private const val SOCRATA_PAGE_SIZE = 2000
@@ -149,23 +153,34 @@ class DumpsterRepository(private val context: Context) {
      * Validate the per-source results and flatten them into the rows to cache.
      */
     private suspend fun buildSnapshot(sources: List<SourceSnapshot>): List<DumpsterLocation> {
-        val combined = sources.flatMap { it.locations }
+        // De-duplicate within each source before judging it: Room's REPLACE
+        // conflict strategy would drop the duplicates anyway, so counting them
+        // would let a source look healthier than the rows it actually stores.
+        val sourceIds = sources.associate { source ->
+            source.idPrefix to source.locations.mapTo(mutableSetOf()) { it.id }
+        }
+        val fetchedUniqueCount = sources.flatMap { source -> source.locations.map { it.id } }
+            .toSet()
+            .size
+
+        // Only rows this build can produce are comparable; a cache left over
+        // from a build that used different ID prefixes must not veto a refresh.
+        val cachedIds = SnapshotGuard.countBySource(dumpsterDao.allIds())
+            .filterKeys { it in KNOWN_ID_PREFIXES }
+        val cachedCount = cachedIds.values.sum()
+
         val rejection = SnapshotGuard.rejectionReason(
-            sourceSizes = sources.map { it.locations.size },
-            cachedCount = dumpsterDao.count(),
-            fetchedCount = combined.size
+            sourceIds = sourceIds,
+            cachedIds = cachedIds,
+            fetchedUniqueCount = fetchedUniqueCount,
+            cachedCount = cachedCount
         )
         if (rejection != null) {
-            val failedSources = sources.filter { it.locations.isEmpty() }.map { it.source }
-            throw CacheUnusableException(
-                if (failedSources.isEmpty()) {
-                    "Refusing to replace cache: $rejection"
-                } else {
-                    "No data returned from ${failedSources.joinToString()}"
-                }
-            )
+            throw CacheUnusableException("Refusing to replace cache: $rejection")
         }
-        return combined
+
+        // One row per ID: REPLACE would otherwise keep an arbitrary winner.
+        return sources.flatMap { it.locations }.distinctBy { it.id }
     }
 
     /**
@@ -189,6 +204,8 @@ class DumpsterRepository(private val context: Context) {
 
             val allPermits = mutableListOf<DumpsterLocation>()
             var offset = 0
+            var pagesFetched = 0
+            var truncated = false
 
             for (page in 1..MAX_PAGES) {
                 val batch = api.getBuildingPermits(
@@ -196,6 +213,7 @@ class DumpsterRepository(private val context: Context) {
                     limit = SOCRATA_PAGE_SIZE,
                     offset = offset
                 )
+                pagesFetched = page
 
                 allPermits += batch.mapNotNull { permit ->
                     val lat = permit.latitude?.toDoubleOrNull()
@@ -221,19 +239,22 @@ class DumpsterRepository(private val context: Context) {
                     } else null
                 }
 
+                // Judge on the raw page size: a page whose rows were all dropped
+                // for missing coordinates still means more rows are waiting, so
+                // stopping on the mapped count would silently truncate.
                 if (batch.size < SOCRATA_PAGE_SIZE) break
                 offset += SOCRATA_PAGE_SIZE
+                if (page == MAX_PAGES) truncated = true
             }
 
-            val pagesFetched = (offset / SOCRATA_PAGE_SIZE) + 1
-            if (pagesFetched >= MAX_PAGES && allPermits.size >= MAX_PAGES * SOCRATA_PAGE_SIZE) {
+            if (truncated) {
                 // Silently caching a capped snapshot would hide the rest of the
                 // dataset, so treat it as a failed refresh instead.
                 throw IOException("Socrata result truncated at the $MAX_PAGES page cap")
             }
 
             android.util.Log.d("DumpsterRepo", "Socrata: fetched ${allPermits.size} building permits ($pagesFetched page(s))")
-            SourceSnapshot(SOURCE_BUILDING_PERMITS, allPermits)
+            SourceSnapshot(SOURCE_BUILDING_PERMITS, ID_PREFIX_BUILDING, allPermits)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -310,7 +331,7 @@ class DumpsterRepository(private val context: Context) {
                 } else null
             }
 
-            SourceSnapshot(SOURCE_STREET_USE, locations)
+            SourceSnapshot(SOURCE_STREET_USE, ID_PREFIX_STREET_USE, locations)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -336,22 +357,26 @@ class DumpsterRepository(private val context: Context) {
             response.error?.let { error ->
                 throw IOException("ArcGIS query rejected (${error.code}): ${error.message}")
             }
-            allFeatures += response.features
             pagesFetched = page
 
+            // A null `features` field is a missing payload, not an empty result.
+            val features = response.features
+                ?: throw IOException("ArcGIS response for page $page had no features field")
+
+            allFeatures += features
+
             // ArcGIS signals "more rows exist" with exceededTransferLimit; a short
-            // page alone is not proof, and a full page alone is not either.
-            if (!response.exceededTransferLimit) break
-            if (response.features.isEmpty()) break
+            // page alone is not proof, and a full page alone is not either. Only
+            // an explicit "no more rows" ends the loop, so an empty page with the
+            // flag still set is retried once past the offset rather than trusted.
+            if (!response.exceededTransferLimit) return allFeatures
+            if (features.isEmpty() && page > 1) {
+                throw IOException("ArcGIS kept signalling more rows but page $page was empty")
+            }
             offset += ARCGIS_PAGE_SIZE
         }
 
-        if (pagesFetched >= MAX_PAGES) {
-            throw IOException("ArcGIS result truncated at the $MAX_PAGES page cap")
-        }
-
-        android.util.Log.d("DumpsterRepo", "ArcGIS: fetched ${allFeatures.size} features for query ($pagesFetched page(s))")
-        return allFeatures
+        throw IOException("ArcGIS result truncated at the $MAX_PAGES page cap")
     }
 
     /**
@@ -390,7 +415,11 @@ class DumpsterRepository(private val context: Context) {
                         pointMap[pn] = Pair(lat, lng)
                     }
 
-                    if (!response.exceededTransferLimit || response.features.isEmpty()) break
+                    if (!response.exceededTransferLimit) break
+                    if (page == MAX_PAGES) {
+                        throw IOException("Layer 0 point lookup truncated at the $MAX_PAGES page cap")
+                    }
+                    if (response.features.isEmpty()) break
                     offset += POINT_LOOKUP_PAGE_SIZE
                 }
             } catch (e: CancellationException) {

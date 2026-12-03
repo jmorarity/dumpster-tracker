@@ -19,6 +19,25 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <!--
+        OpenStreetMap's tile usage policy requires attribution to be visible on
+        the map, not only behind the SDK's info button.
+    -->
+    <TextView
+        android:id="@+id/map_attribution"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginBottom="16dp"
+        android:background="#99000000"
+        android:paddingHorizontal="6dp"
+        android:paddingVertical="2dp"
+        android:text="@string/osm_attribution"
+        android:textColor="#FFFFFFFF"
+        android:textSize="11sp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
     <!-- ── Status chip (top-end) ───────────────────────────── -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/status_card"

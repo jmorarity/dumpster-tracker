@@ -22,4 +22,7 @@ interface DumpsterDao {
 
     @Query("SELECT MAX(updatedAt) FROM dumpster_locations")
     suspend fun newestUpdate(): Long?
+
+    @Query("SELECT id FROM dumpster_locations")
+    suspend fun allIds(): List<String>
 }

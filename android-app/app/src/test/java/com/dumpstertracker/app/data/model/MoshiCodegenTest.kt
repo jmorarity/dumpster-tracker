@@ -3,6 +3,7 @@ package com.dumpstertracker.app.data.model
 import com.squareup.moshi.Moshi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -42,8 +43,22 @@ class MoshiCodegenTest {
         val decoded = moshi.adapter(ArcGisResponse::class.java).fromJson(json)
 
         assertNotNull(decoded)
-        assertTrue(decoded!!.features.isEmpty())
+        assertNull(decoded!!.features)
         assertEquals(400, decoded.error?.code)
+    }
+
+    @Test
+    fun `arcgis response distinguishes a missing payload from an empty page`() {
+        // Pagination treats a null payload as a failure and an empty list as the
+        // end of the data, so the two cases must not decode to the same value.
+        assertNull(
+            moshi.adapter(ArcGisResponse::class.java)
+                .fromJson("""{"error":{"code":400,"message":"Cannot perform query."}}""")!!.features
+        )
+        assertTrue(
+            moshi.adapter(ArcGisResponse::class.java)
+                .fromJson("""{"features":[]}""")!!.features.orEmpty().isEmpty()
+        )
     }
 
     @Test

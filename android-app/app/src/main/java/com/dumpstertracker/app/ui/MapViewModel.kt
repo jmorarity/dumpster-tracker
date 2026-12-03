@@ -25,8 +25,15 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
     private var refreshJob: Job? = null
     private var currentRadiusMiles: Double = DumpsterRepository.DEFAULT_RADIUS_MILES
 
-    /** True while a network refresh is in flight; cache emissions are not a result. */
-    private var isRefreshing = false
+    /**
+     * Incremented for every refresh attempt. A finishing refresh only publishes
+     * its result if it still owns the current generation, so a cancelled job can
+     * never overwrite the state of the job that replaced it.
+     */
+    private var refreshGeneration = 0
+
+    /** True while a refresh owns the UI state; observer emissions are not results. */
+    private var refreshActive = false
 
     /** False until the first real GPS fix replaces the Seattle placeholder. */
     private var hasRealFix = false
@@ -59,19 +66,24 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * Update the user's current location.
      *
-     * The network fetch is deliberately not repeated per fix: the whole dataset
-     * is cached anyway, so moving only needs the local radius re-applied.
+     * Moving re-centres the local radius filter but does not touch the network:
+     * the whole dataset is cached anyway, and a GPS fix is not a reason to
+     * re-download it.
      */
     fun updateLocation(lat: Double, lng: Double) {
-        val isFirstFix = !hasRealFix
         _currentLocation.value = LatLng(lat, lng)
 
-        if (isFirstFix) {
-            hasRealFix = true
-            // Replace the Seattle placeholder with results centered on the user.
+        if (hasRealFix) {
+            // Later fixes only move the observer's centre.
             startObservingDumpsters()
-            refreshDumpsters()
+            return
         }
+
+        hasRealFix = true
+        // Replace the Seattle placeholder with results centered on the user.
+        // This goes through the normal TTL gate so a fresh cache is not re-fetched.
+        startObservingDumpsters()
+        loadDumpsterLocations(currentRadiusMiles)
     }
 
     /**
@@ -96,7 +108,6 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
         currentRadiusMiles = radiusMiles
         startObservingDumpsters()
 
-        refreshJob?.cancel()
         viewModelScope.launch {
             if (repository.isCacheStale()) {
                 refreshDumpsters()
@@ -114,32 +125,46 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
                 radiusMiles = currentRadiusMiles
             ).collectLatest { locations ->
                 _dumpsterLocations.value = locations
-                // Only report success once the refresh that produced these rows
-                // finished; otherwise the UI flashes "0 locations" mid-flight.
-                if (!isRefreshing) {
+                // Only report success outside a refresh; otherwise the UI
+                // flashes "N locations" mid-flight. refreshDumpsters publishes
+                // the authoritative count when it finishes.
+                if (!refreshActive) {
                     _uiState.value = UiState.Success(locations.size)
                 }
             }
         }
     }
 
+    /**
+     * Start a refresh, superseding any refresh already in flight. The newest
+     * generation alone is allowed to publish UI state.
+     */
     private fun refreshDumpsters() {
         refreshJob?.cancel()
+        val generation = ++refreshGeneration
+        refreshActive = true
         _uiState.value = UiState.Loading
-        isRefreshing = true
+
         refreshJob = viewModelScope.launch {
-            try {
-                val result = repository.refreshDumpsters()
-                result.exceptionOrNull()?.let { error ->
-                    reportRefreshFailure(error)
-                }
+            val result = try {
+                repository.refreshDumpsters()
             } catch (e: CancellationException) {
                 // Superseded by a newer refresh; that one owns the UI state.
                 throw e
-            } finally {
-                isRefreshing = false
             }
+
+            // A cancelled job's finally block can still run, so gate on the
+            // generation rather than relying on the job's own cancellation.
+            if (generation != refreshGeneration) return@launch
+
+            refreshActive = false
+            result.exceptionOrNull()?.let { reportRefreshFailure(it) }
+                ?: publishRefreshSuccess()
         }
+    }
+
+    private fun publishRefreshSuccess() {
+        _uiState.value = UiState.Success(_dumpsterLocations.value?.size ?: 0)
     }
 
     private fun reportRefreshFailure(error: Throwable) {
