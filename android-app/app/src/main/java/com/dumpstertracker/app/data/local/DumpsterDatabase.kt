@@ -20,7 +20,7 @@ abstract class DumpsterDatabase : RoomDatabase() {
                     DumpsterDatabase::class.java,
                     "dumpsters.db"
                 )
-                .fallbackToDestructiveMigration()
+                .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
                 .also { instance = it }
             }

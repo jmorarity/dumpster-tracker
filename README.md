@@ -38,9 +38,13 @@ dumpster-tracker/
 ### Requirements
 
 - Android Studio (latest stable)
-- Android SDK 35 (compileSdk)
+- JDK 17–21 (Gradle 8.14 does not run on JDK 25)
+- Android SDK 36 — both `compileSdk` and `targetSdk`
 - Minimum Android 11 (API 30)
 - No API key required
+
+> The Gradle wrapper pins Gradle 8.14.8 with a verified distribution checksum.
+> Build from a clean checkout with `cd android-app && ./gradlew assembleDebug`.
 
 ### Build & Run
 

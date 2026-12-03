@@ -509,24 +509,36 @@ class MainActivity : AppCompatActivity() {
      * overlap the status bar, navigation bar, or gesture area.
      */
     private fun setupEdgeToEdgeInsets() {
-        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
-            val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+        val density = resources.displayMetrics.density
+        val padVertical = (12 * density).toInt()
+        val padHorizontal = (16 * density).toInt()
 
-            // Push status card below the status bar
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
+            // systemBars covers status/nav/gesture bars; displayCutout covers notches and
+            // side-mounted cutouts. Both are needed now that API 36 enforces edge-to-edge.
+            val insets = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+
+            // Status card: clear the status bar and any cutout, and stay off side nav bars.
             val statusCard = binding.statusCard
             val scLp = statusCard.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
-            scLp.topMargin = insets.top + 12
+            scLp.topMargin = insets.top + padVertical
+            scLp.marginStart = insets.left
+            scLp.marginEnd = insets.right
             statusCard.layoutParams = scLp
 
-            // Push FABs above the navigation / gesture bar
+            // FABs: clear the bottom nav/gesture bar and side-mounted nav bars in landscape.
             val fabRecenter = binding.fabRecenter
             val frLp = fabRecenter.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
-            frLp.bottomMargin = insets.bottom + 16
+            frLp.bottomMargin = insets.bottom + padHorizontal
+            frLp.marginEnd = insets.right + padHorizontal
             fabRecenter.layoutParams = frLp
 
             val fabFilters = binding.fabFilters
             val ffLp = fabFilters.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
-            ffLp.bottomMargin = insets.bottom + 16
+            ffLp.bottomMargin = insets.bottom + padHorizontal
+            ffLp.marginStart = insets.left + padHorizontal
             fabFilters.layoutParams = ffLp
 
             windowInsets

@@ -1,6 +1,17 @@
 
 android-app/.gradle/
 android-app/.idea/
+android-app/build/
 
 android-app/local.properties
 android-app/app/build/
+android-app/app/release/
+
+# Python prototype
+.venv/
+python-mock/.venv/
+__pycache__/
+*.py[cod]
+
+# Generated artefacts
+python-mock/*.html
