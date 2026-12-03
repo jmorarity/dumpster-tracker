@@ -14,7 +14,7 @@ _Coming soon_
   - 🟩 **Teal** — Residential street use dumpsters
   - 🟦 **Indigo** — Commercial / construction street use dumpsters
 - **GPS location** with blue dot and one-tap recenter
-- **Offline-first** — Room-based cache loads instantly; background refresh keeps data current
+- **Offline-first** — Room-based cache loads instantly from the last snapshot; the map re-fetches when the app opens or the search radius changes
 - **Configurable** — filter by layer, search radius (5 / 10 / 20 mi), and hide expired permits
 - **Material Design 3** with full light and dark theme support
 - **Edge-to-edge** layout with proper system bar insets
