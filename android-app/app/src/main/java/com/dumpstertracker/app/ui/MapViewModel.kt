@@ -81,8 +81,8 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
 
         hasRealFix = true
         // Replace the Seattle placeholder with results centered on the user.
-        // This goes through the normal TTL gate so a fresh cache is not re-fetched.
-        startObservingDumpsters()
+        // This goes through the normal TTL gate so a fresh cache is not re-fetched;
+        // loadDumpsterLocations restarts the observer itself.
         loadDumpsterLocations(currentRadiusMiles)
     }
 
